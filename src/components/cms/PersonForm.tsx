@@ -5,7 +5,10 @@ import { toast } from 'sonner';
 import { DetailPanel } from '@/components/ui/detail-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import CmsImageUpload from '@/components/cms/CmsImageUpload';
+import CmsImageUpload, {
+  pendingImageMessage,
+  type ImageUploadPending,
+} from '@/components/cms/CmsImageUpload';
 import CmsFormFooter from '@/components/cms/CmsFormFooter';
 import MemberPicker, { MemberSummary } from '@/components/cms/MemberPicker';
 import ChartPlacementFields from '@/components/cms/ChartPlacementFields';
@@ -43,6 +46,7 @@ export default function PersonForm({
   const [chartLevel, setChartLevel] = useState<OfficerChartLevel | null>(null);
   const [leadsProgram, setLeadsProgram] = useState<UserProgram | null>(null);
   const [saving, setSaving] = useState(false);
+  const [photoPending, setPhotoPending] = useState<ImageUploadPending>(null);
 
   const groupConfig = PEOPLE_GROUPS.find(g => g.slug === groupSlug);
   const fields = groupConfig?.fields || [];
@@ -136,6 +140,11 @@ export default function PersonForm({
     }
     if (showName && !name.trim()) {
       toast.error('Name is required');
+      return;
+    }
+    const photoMessage = pendingImageMessage(photoPending, 'Headshot');
+    if (photoMessage) {
+      toast.error(photoMessage);
       return;
     }
 
@@ -280,6 +289,7 @@ export default function PersonForm({
               shape="circle"
               label="Headshot"
               crop
+              onPendingChange={setPhotoPending}
             />
           </div>
         )}

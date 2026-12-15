@@ -5,7 +5,10 @@ import { toast } from 'sonner';
 import { DetailPanel } from '@/components/ui/detail-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import CmsImageUpload from '@/components/cms/CmsImageUpload';
+import CmsImageUpload, {
+  pendingImageMessage,
+  type ImageUploadPending,
+} from '@/components/cms/CmsImageUpload';
 import CmsFormFooter from '@/components/cms/CmsFormFooter';
 import MemberPicker from '@/components/cms/MemberPicker';
 import { chartPlacementLabel } from '@/components/cms/ChartPlacementFields';
@@ -41,12 +44,18 @@ export default function ReplaceOfficerForm({
   const [linkedin, setLinkedin] = useState('');
   const [headshotUrl, setHeadshotUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [photoPending, setPhotoPending] = useState<ImageUploadPending>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!person) return;
     if (!member) {
       toast.error('Select a current member');
+      return;
+    }
+    const photoMessage = pendingImageMessage(photoPending, 'Headshot');
+    if (photoMessage) {
+      toast.error(photoMessage);
       return;
     }
 
@@ -140,6 +149,7 @@ export default function ReplaceOfficerForm({
               shape="circle"
               label="Headshot"
               crop
+              onPendingChange={setPhotoPending}
             />
           </div>
         )}

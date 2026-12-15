@@ -32,6 +32,23 @@ const IDLE: UploadState = { status: 'idle' };
 
 const CROPPABLE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
+/** A photo that's been chosen but isn't in `value` yet. */
+export type ImageUploadPending = 'cropping' | 'uploading' | null;
+
+/** Why a form can't be saved yet, or null when the photo is settled. */
+export function pendingImageMessage(
+  pending: ImageUploadPending,
+  label: string
+): string | null {
+  if (pending === 'cropping') {
+    return `Click "Use photo" to finish the ${label.toLowerCase()}, or cancel the crop`;
+  }
+  if (pending === 'uploading') {
+    return `Wait for the ${label.toLowerCase()} to finish uploading`;
+  }
+  return null;
+}
+
 interface CmsImageUploadProps {
   folder: string;
   value: string;
@@ -42,6 +59,11 @@ interface CmsImageUploadProps {
   label: string;
   /** Crop to a square (shown as a circle) before uploading. */
   crop?: boolean;
+  /**
+   * Reports a chosen photo that isn't saved to `value` yet (crop not
+   * confirmed, or still uploading), so the form can hold off saving.
+   */
+  onPendingChange?: (pending: ImageUploadPending) => void;
 }
 
 export default function CmsImageUpload({
@@ -53,8 +75,17 @@ export default function CmsImageUpload({
   shape = 'circle',
   label,
   crop = false,
+  onPendingChange,
 }: CmsImageUploadProps) {
   const [state, setState] = useState<UploadState>(IDLE);
+
+  const pending: ImageUploadPending =
+    state.status === 'idle' ? null : state.status;
+  useEffect(() => {
+    if (!onPendingChange) return;
+    onPendingChange(pending);
+    return () => onPendingChange(null);
+  }, [pending, onPendingChange]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Id of the latest upload; bumping it orphans any upload still in flight.
   const latestUpload = useRef(0);
