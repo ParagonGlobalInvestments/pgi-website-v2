@@ -2,7 +2,8 @@
 // `main` is a per-branch Cloudflare Preview, served from a workers.dev host we
 // don't know at build time. NEXT_PUBLIC_* values are inlined at build, so blank
 // the absolute site URLs: the proxy's portal-subdomain redirect switches off and
-// links fall back to the current origin instead of production.
+// links fall back to the current origin instead of production. Previews always
+// enable the portal so it can be tested without a dashboard build variable.
 const isPreviewBuild =
   Boolean(process.env.WORKERS_CI_BRANCH) &&
   process.env.WORKERS_CI_BRANCH !== 'main';
@@ -14,6 +15,7 @@ const nextConfig = {
       NEXT_PUBLIC_APP_URL: '',
       NEXT_PUBLIC_SITE_URL: '',
       NEXT_PUBLIC_PORTAL_URL: '',
+      NEXT_PUBLIC_PORTAL_ENABLED: 'true',
     },
   }),
   async headers() {
