@@ -917,6 +917,10 @@ export const COMPANY_CATEGORIES = {
 // Helper functions
 export const getCompaniesByCategory = (
   category: Company['category']
-): Company[] => ALL_COMPANIES.filter(company => company.category === category);
+): Company[] => {
+  return ALL_COMPANIES.filter(company => company.category === category);
+};
 
-export const getCompanyByName = (name: string): Company | undefined => ALL_COMPANIES.find(company => company.name === name);
+export const getCompanyByName = (name: string): Company | undefined => {
+  return ALL_COMPANIES.find(company => company.name === name);
+};

@@ -130,10 +130,10 @@ export default function EducationInvestmentSection() {
                         />
                       </h3>
                       <p className="text-gray-300 text-sm md:text-base lg:text-lg leading-relaxed">
-                        Learn about the basic of accounting, valuation,
-                        modeling, and bottom-up analysis of companies. Students
-                        will learn to develop value-based investment research on
-                        publicly traded companies.
+                        Learn about the basic of accounting, valuation, modeling,
+                        and bottom-up analysis of companies. Students will learn
+                        to develop value-based investment research on publicly
+                        traded companies.
                       </p>
                     </motion.div>
                     <motion.div
@@ -152,10 +152,10 @@ export default function EducationInvestmentSection() {
                         />
                       </h3>
                       <p className="text-gray-300 text-sm md:text-base lg:text-lg leading-relaxed">
-                        Students will learn about quantitative analysis in
-                        python, modern portfolio theory and quantitative
-                        portfolio allocation, and how to research, design, and
-                        implement systematic algorithmic trading strategies.
+                        Students will learn about quantitative analysis in python,
+                        modern portfolio theory and quantitative portfolio
+                        allocation, and how to research, design, and implement
+                        systematic algorithmic trading strategies.
                       </p>
                     </motion.div>
                   </motion.div>
@@ -202,8 +202,8 @@ export default function EducationInvestmentSection() {
                       <p className="text-gray-300 text-sm md:text-base lg:text-lg leading-relaxed">
                         The Paragon Value Fund is a well-diversified, long-only
                         fund focused on identifying mispriced assets using a
-                        bottom-up, value-based approach. Total portfolio risk
-                        and return are optimized through quantitative portfolio
+                        bottom-up, value-based approach. Total portfolio risk and
+                        return are optimized through quantitative portfolio
                         allocation measures.
                       </p>
                     </motion.div>
@@ -223,11 +223,11 @@ export default function EducationInvestmentSection() {
                         />
                       </h3>
                       <p className="text-gray-300 text-sm md:text-base lg:text-lg leading-relaxed">
-                        The Paragon Systematic Fund employs systematic
-                        algorithmic trading strategies that utilize quantitative
-                        analysis of public securities. Students develop
-                        algorithms using advanced mathematical analysis to
-                        identify strategies with uncorrelated returns.
+                        The Paragon Systematic Fund employs systematic algorithmic
+                        trading strategies that utilize quantitative analysis of
+                        public securities. Students develop algorithms using
+                        advanced mathematical analysis to identify strategies with
+                        uncorrelated returns.
                       </p>
                     </motion.div>
                   </motion.div>

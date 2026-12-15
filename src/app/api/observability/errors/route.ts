@@ -44,10 +44,7 @@ export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
     if (!checkRateLimit(ip)) {
-      return NextResponse.json(
-        { error: 'Rate limit exceeded' },
-        { status: 429 }
-      );
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
 
     const body = await req.json();
@@ -66,16 +63,12 @@ export async function POST(req: NextRequest) {
       os: body.os?.slice(0, 100) || null,
       user_agent: body.userAgent?.slice(0, 500) || null,
       deployment_id: body.deploymentId?.slice(0, 100) || null,
-      environment:
-        process.env.NODE_ENV === 'production' ? 'production' : 'development',
+      environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
     };
 
     const supabase = getSupabaseAdminClient();
     if (!supabase) {
-      return NextResponse.json({
-        success: true,
-        note: 'Observability disabled',
-      });
+      return NextResponse.json({ success: true, note: 'Observability disabled' });
     }
 
     const { error } = await supabase.from('obs_errors').insert(record);

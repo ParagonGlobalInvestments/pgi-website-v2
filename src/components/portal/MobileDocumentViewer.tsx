@@ -10,13 +10,19 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Download, FileText, Table, AlertCircle, X } from 'lucide-react';
+import {
+  Download,
+  FileText,
+  Table,
+  AlertCircle,
+  X,
+} from 'lucide-react';
 import { LOADING, failed, ready, type AsyncState } from '@/lib/async-state';
 
 interface MobileDocumentViewerProps {
   isOpen: boolean;
   onClose: () => void;
-  url: string; // Supabase Storage URL (always absolute)
+  url: string;           // Supabase Storage URL (always absolute)
   title: string;
   type: 'pdf' | 'sheet'; // only previewable types
 }
@@ -63,7 +69,7 @@ export default function MobileDocumentViewer({
 
       const sheets = workbook.SheetNames;
       const data: Record<string, unknown[][]> = {};
-      sheets.forEach(name => {
+      sheets.forEach((name) => {
         data[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], {
           header: 1,
         });
@@ -227,7 +233,9 @@ export default function MobileDocumentViewer({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="z-[100] left-0 top-0 translate-x-0 translate-y-0 max-w-full w-full h-[100dvh] p-0 gap-0 flex flex-col rounded-none border-0 [&>button:last-child]:hidden">
+      <DialogContent
+        className="z-[100] left-0 top-0 translate-x-0 translate-y-0 max-w-full w-full h-[100dvh] p-0 gap-0 flex flex-col rounded-none border-0 [&>button:last-child]:hidden"
+      >
         {/* Header with title, type icon, and close button */}
         <DialogHeader className="p-4 border-b bg-white flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
@@ -237,7 +245,9 @@ export default function MobileDocumentViewer({
               ) : (
                 <Table className="h-5 w-5 text-gray-600 flex-shrink-0" />
               )}
-              <DialogTitle className="text-base truncate">{title}</DialogTitle>
+              <DialogTitle className="text-base truncate">
+                {title}
+              </DialogTitle>
             </div>
             <DialogClose asChild>
               <Button

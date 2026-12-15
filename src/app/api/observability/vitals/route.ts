@@ -28,9 +28,7 @@ interface VitalsPayload {
   deploymentId?: string;
 }
 
-function validatePayload(
-  data: unknown
-): data is VitalsPayload | VitalsPayload[] {
+function validatePayload(data: unknown): data is VitalsPayload | VitalsPayload[] {
   const items = Array.isArray(data) ? data : [data];
 
   return items.every(item => {
@@ -54,10 +52,7 @@ export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
     if (!checkRateLimit(ip)) {
-      return NextResponse.json(
-        { error: 'Rate limit exceeded' },
-        { status: 429 }
-      );
+      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
     }
 
     const body = await req.json();
@@ -79,18 +74,13 @@ export async function POST(req: NextRequest) {
       browser: item.browser?.slice(0, 100) || null,
       os: item.os?.slice(0, 100) || null,
       deployment_id: item.deploymentId?.slice(0, 100) || null,
-      environment:
-        process.env.NODE_ENV === 'production' ? 'production' : 'development',
+      environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
     }));
 
     const supabase = getSupabaseAdminClient();
     if (!supabase) {
       // Gracefully degrade if Supabase not configured
-      return NextResponse.json({
-        success: true,
-        count: 0,
-        note: 'Observability disabled',
-      });
+      return NextResponse.json({ success: true, count: 0, note: 'Observability disabled' });
     }
 
     const { error } = await supabase.from('obs_vitals').insert(records);
@@ -98,11 +88,7 @@ export async function POST(req: NextRequest) {
     if (error) {
       console.error('Failed to insert vitals:', error.message);
       // Don't fail the request - observability should be non-blocking
-      return NextResponse.json({
-        success: true,
-        count: 0,
-        note: 'Storage unavailable',
-      });
+      return NextResponse.json({ success: true, count: 0, note: 'Storage unavailable' });
     }
 
     return NextResponse.json({ success: true, count: records.length });
