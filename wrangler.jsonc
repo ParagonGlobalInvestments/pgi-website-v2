@@ -51,4 +51,35 @@
       "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"],
     },
   ],
+  // Per-branch Cloudflare Previews (`npm run deploy:preview`, run by Workers
+  // Builds for non-main branches). Bindings here are not inherited from above.
+  // - No URL vars: preview builds blank them (see next.config.mjs).
+  // - Same R2 bucket as production: OpenNext keys cache entries by build ID,
+  //   so preview entries never collide with production's.
+  // - Durable Objects get a fresh namespace per Preview.
+  // - No WORKER_SELF_REFERENCE: from a Preview it would call production, so
+  //   background ISR revalidation is skipped on previews instead.
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "NEXT_INC_CACHE_R2_BUCKET",
+        "bucket_name": "pgi-website-v2-cache",
+      },
+    ],
+    "images": {
+      "binding": "IMAGES",
+    },
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "NEXT_CACHE_DO_QUEUE",
+          "class_name": "DOQueueHandler",
+        },
+        {
+          "name": "NEXT_TAG_CACHE_DO_SHARDED",
+          "class_name": "DOShardedTagCache",
+        },
+      ],
+    },
+  },
 }

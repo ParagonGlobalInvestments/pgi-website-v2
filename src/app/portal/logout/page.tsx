@@ -75,7 +75,8 @@ export default function LogoutPage() {
   // machine was busy and rejected the flow)
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (phaseRef.current !== 'navigated') window.location.href = SITE_URL;
+      if (phaseRef.current !== 'navigated')
+        window.location.href = SITE_URL || '/';
     }, FALLBACK_MS);
     return () => clearTimeout(timer);
   }, []);

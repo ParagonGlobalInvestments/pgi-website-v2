@@ -93,8 +93,9 @@ export const SETTINGS_NAV_ITEM: PortalNavItem = {
   adminOnly: false,
 };
 
+// Empty on preview builds (see next.config.mjs), meaning "this origin".
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://paragoninvestments.org';
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://paragoninvestments.org';
 
 export const SIDEBAR_VARIANTS = {
   expanded: { width: '14rem', backgroundColor: '#00172B' },

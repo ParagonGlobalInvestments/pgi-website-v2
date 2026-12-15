@@ -28,7 +28,7 @@ npm test            # jest
 
 ## Hosting & Deployment
 
-Pushes to `main` deploy automatically through Cloudflare Workers Builds. Preview URLs are disabled, so `main` is production.
+Pushes to `main` deploy automatically through Cloudflare Workers Builds; `main` is production. Other branches deploy as per-branch Cloudflare Previews (`npm run deploy:preview`, configured by the `previews` block in `wrangler.jsonc`) at `<branch>-pgi-website-v2.<subdomain>.workers.dev`. Previews use the production Supabase project, so data written on a preview is real. Preview builds blank the `NEXT_PUBLIC_*` site URLs (see `next.config.mjs`) so links and portal routing stay on the preview host.
 
 | Host                            | Behavior                                |
 | ------------------------------- | --------------------------------------- |

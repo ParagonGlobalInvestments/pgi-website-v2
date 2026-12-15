@@ -54,8 +54,8 @@ const FLOW_NAVIGATION: Record<
   },
   // The login page navigates itself — it knows the redirectTo target
   'login:morph': null,
-  'exit:logout': { type: 'NAVIGATE', path: SITE_URL, mode: 'href' },
-  'exit:back': { type: 'NAVIGATE', path: SITE_URL, mode: 'href' },
+  'exit:logout': { type: 'NAVIGATE', path: SITE_URL || '/', mode: 'href' },
+  'exit:back': { type: 'NAVIGATE', path: SITE_URL || '/', mode: 'href' },
 };
 
 /** Duration (ms) of a phase before it auto-advances; 0 means "skip it" */
