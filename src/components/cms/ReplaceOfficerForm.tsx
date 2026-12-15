@@ -139,6 +139,7 @@ export default function ReplaceOfficerForm({
               onChange={setHeadshotUrl}
               shape="circle"
               label="Headshot"
+              crop
             />
           </div>
         )}

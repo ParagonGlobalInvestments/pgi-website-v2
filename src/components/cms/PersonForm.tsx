@@ -279,6 +279,7 @@ export default function PersonForm({
               onAutoClear={handleAutoClearImage}
               shape="circle"
               label="Headshot"
+              crop
             />
           </div>
         )}
