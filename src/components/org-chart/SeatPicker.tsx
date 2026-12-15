@@ -8,26 +8,32 @@ import {
 } from '@/components/ui/popover';
 import {
   seatCandidates,
+  seatHoldsMany,
   seatLabel,
   type LeadSeat,
 } from '@/lib/org-chart-rules';
 import type { Pod, PodMember } from '@/types';
 import { useBoard } from './board';
 
-/** Admins: choose who fills a pod's Pod Leader or ICOMM/QCOMM seat. */
+/**
+ * Admins: choose who fills a pod's ICOMM/QCOMM seat, or add and remove its
+ * Pod Leaders (a pod can have several).
+ */
 export function SeatPicker({
   pod,
   seat,
-  holder,
+  holders,
 }: {
   pod: Pod;
   seat: LeadSeat;
-  holder: PodMember | undefined;
+  holders: PodMember[];
 }) {
   const board = useBoard();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const label = seatLabel(seat, pod.program);
+  const many = seatHoldsMany(seat);
+  const action = holders.length === 0 ? 'Assign' : many ? 'Add' : 'Change';
 
   const candidates = useMemo(
     () => (open ? seatCandidates(board.roster, pod, seat) : []),
@@ -47,9 +53,9 @@ export function SeatPicker({
     <Popover open={open} onOpenChange={o => (o ? setOpen(true) : close())}>
       <PopoverTrigger
         className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-navy-accent hover:bg-gray-100"
-        aria-label={`${holder ? 'Change' : 'Assign'} ${label} for Pod ${pod.number}`}
+        aria-label={`${action} ${label} for Pod ${pod.number}`}
       >
-        {holder ? 'Change' : 'Assign'}
+        {action}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 bg-white p-0">
         <div className="border-b border-gray-100 p-2">
@@ -63,8 +69,8 @@ export function SeatPicker({
           />
         </div>
         <ul className="max-h-72 overflow-y-auto py-1">
-          {holder && (
-            <li>
+          {holders.map(holder => (
+            <li key={holder.id}>
               <button
                 type="button"
                 className="w-full px-3 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
@@ -80,10 +86,10 @@ export function SeatPicker({
                   );
                 }}
               >
-                Clear seat ({holder.person.name})
+                {many ? 'Remove' : 'Clear seat'} ({holder.person.name})
               </button>
             </li>
-          )}
+          ))}
           {shown.length === 0 ? (
             <li className="px-3 py-2 text-sm text-gray-400">No one found</li>
           ) : (

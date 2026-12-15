@@ -6,6 +6,7 @@ import { verticalListSortingStrategy } from '@dnd-kit/sortable';
 import {
   POD_FOCUS_MAX_LENGTH,
   podLeadSeats,
+  seatHoldsMany,
   seatLabel,
 } from '@/lib/org-chart-rules';
 import type { Pod } from '@/types';
@@ -87,23 +88,34 @@ export function PodCard({ pod }: { pod: Pod }) {
       <dl className="space-y-1 border-b border-gray-100 px-4 py-3">
         {podLeadSeats(pod).map(seat => {
           const id = containerId(pod.id, seat);
+          const many = seatHoldsMany(seat);
           // While a drag hovers over a seat, the seat holds the dragged
-          // person (shown as an empty box) and whoever they'd replace.
+          // person (shown as an empty box). A one-holder seat also shows
+          // whoever they'd replace; a Pod Leader seat just gains a person.
           const people = board.items(id);
           const incoming = people.find(m => m.id === board.dragging?.id);
-          const holder = people.find(m => m.id !== board.dragging?.id);
-          const shown = incoming ?? holder;
+          const holders = people.filter(m => m.id !== board.dragging?.id);
+          const replaced = !many && incoming ? holders[0] : undefined;
+          const shown = many
+            ? people
+            : [incoming ?? holders[0]].filter(m => m !== undefined);
           return (
             <Zone key={seat} id={id} className="-mx-1.5 px-1.5 py-0.5">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   {seatLabel(seat, pod.program)}
                 </dt>
-                <dd className="flex min-w-0 items-center justify-end gap-1 text-right">
-                  {shown ? (
-                    <MemberChip member={shown} containerId={id}>
-                      <PersonName person={shown.person} />
-                    </MemberChip>
+                <dd className="flex min-w-0 items-start justify-end gap-1 text-right">
+                  {shown.length > 0 ? (
+                    <ul className="flex min-w-0 flex-col items-end gap-0.5">
+                      {shown.map(m => (
+                        <li key={m.id}>
+                          <MemberChip member={m} containerId={id}>
+                            <PersonName person={m.person} />
+                          </MemberChip>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
                     <span className="text-sm italic text-gray-400">
                       Unassigned
@@ -113,15 +125,15 @@ export function PodCard({ pod }: { pod: Pod }) {
                     <SeatPicker
                       pod={pod}
                       seat={seat}
-                      holder={pod.members.find(m => m.seat === seat)}
+                      holders={pod.members.filter(m => m.seat === seat)}
                     />
                   )}
                 </dd>
               </div>
-              {incoming && holder && (
+              {replaced && (
                 <p className="text-right text-xs text-gray-500">
                   Replaces{' '}
-                  <span className="line-through">{holder.person.name}</span>
+                  <span className="line-through">{replaced.person.name}</span>
                 </p>
               )}
             </Zone>
