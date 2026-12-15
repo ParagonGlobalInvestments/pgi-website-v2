@@ -16,6 +16,15 @@ const nextConfig = {
       NEXT_PUBLIC_SITE_URL: '',
       NEXT_PUBLIC_PORTAL_URL: '',
       NEXT_PUBLIC_PORTAL_ENABLED: 'true',
+      // Preview builds don't receive the dashboard's build variables. Previews
+      // share the production Supabase project; both values are public (they
+      // ship in every browser bundle), so they're safe to commit.
+      NEXT_PUBLIC_SUPABASE_URL:
+        process.env.NEXT_PUBLIC_SUPABASE_URL ||
+        'https://mgdwgpjqtzfzirfxaoun.supabase.co',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+        'sb_publishable_LJPO8xyKYcZfUS-wCh9Pug_YJHR-0MB',
     },
   }),
   async headers() {
