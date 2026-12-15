@@ -7,14 +7,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import CmsImageUpload from '@/components/cms/CmsImageUpload';
 import CmsFormFooter from '@/components/cms/CmsFormFooter';
-import type { CmsPerson, PeopleGroupSlug } from '@/lib/cms/types';
+import MemberPicker, { MemberSummary } from '@/components/cms/MemberPicker';
+import ChartPlacementFields from '@/components/cms/ChartPlacementFields';
+import type {
+  AdminCmsPerson,
+  OfficerChartLevel,
+  PeopleCandidate,
+  PeopleGroupSlug,
+} from '@/lib/cms/types';
 import { PEOPLE_GROUPS } from '@/lib/cms/types';
+import type { UserProgram } from '@/types';
 
 interface PersonFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   groupSlug: PeopleGroupSlug;
-  person?: CmsPerson;
+  person?: AdminCmsPerson;
   onSaved: () => void;
 }
 
@@ -31,11 +39,40 @@ export default function PersonForm({
   const [company, setCompany] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [headshotUrl, setHeadshotUrl] = useState('');
+  const [member, setMember] = useState<PeopleCandidate | null>(null);
+  const [chartLevel, setChartLevel] = useState<OfficerChartLevel | null>(null);
+  const [leadsProgram, setLeadsProgram] = useState<UserProgram | null>(null);
   const [saving, setSaving] = useState(false);
 
   const groupConfig = PEOPLE_GROUPS.find(g => g.slug === groupSlug);
   const fields = groupConfig?.fields || [];
   const isEditing = Boolean(person);
+
+  // Members-only groups (officers) pick a current member instead of typing a
+  // name. Their profile supplies name, school and LinkedIn, so only the
+  // details missing from it are asked for. Older entries that aren't linked to
+  // a current member keep the free-form fields.
+  const profile: Pick<PeopleCandidate, 'name' | 'school' | 'linkedin'> | null =
+    !groupConfig?.membersOnly
+      ? null
+      : person
+        ? person.person_type === 'user'
+          ? person
+          : null
+        : member;
+  const usesMemberPicker = Boolean(groupConfig?.membersOnly) && !isEditing;
+  const showName = !groupConfig?.membersOnly || (isEditing && !profile);
+  const showField = (f: (typeof fields)[number]) => {
+    if (!fields.includes(f)) return false;
+    if (!groupConfig?.membersOnly) return true;
+    if (usesMemberPicker && !member) return false;
+    if (!profile) return true;
+    if (f === 'school') return !profile.school;
+    if (f === 'linkedin') return !profile.linkedin;
+    return true;
+  };
+  const showPlacement =
+    Boolean(groupConfig?.chartPlacement) && (!usesMemberPicker || !!member);
 
   useEffect(() => {
     if (open) {
@@ -46,6 +83,8 @@ export default function PersonForm({
         setCompany(person.company || '');
         setLinkedin(person.linkedin || '');
         setHeadshotUrl(person.headshot_url || '');
+        setChartLevel(person.chart_level);
+        setLeadsProgram(person.leads_program);
       } else {
         setName('');
         setTitle('');
@@ -53,7 +92,10 @@ export default function PersonForm({
         setCompany('');
         setLinkedin('');
         setHeadshotUrl('');
+        setChartLevel('reports');
+        setLeadsProgram(null);
       }
+      setMember(null);
     }
   }, [open, person]);
 
@@ -88,23 +130,30 @@ export default function PersonForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
+    if (usesMemberPicker && !member) {
+      toast.error('Select a current member');
+      return;
+    }
+    if (showName && !name.trim()) {
       toast.error('Name is required');
       return;
     }
 
     setSaving(true);
-    const payload: Record<string, string | null> = {
-      group_slug: groupSlug,
-      name: name.trim(),
-    };
+    const payload: Record<string, string | null> = { group_slug: groupSlug };
+    if (showName) payload.name = name.trim();
+    if (usesMemberPicker && member) payload.user_id = member.id;
 
-    if (fields.includes('title')) payload.title = title.trim() || null;
-    if (fields.includes('school')) payload.school = school.trim() || null;
-    if (fields.includes('company')) payload.company = company.trim() || null;
-    if (fields.includes('linkedin')) payload.linkedin = linkedin.trim() || null;
-    if (fields.includes('headshot_url')) {
+    if (showField('title')) payload.title = title.trim() || null;
+    if (showField('school')) payload.school = school.trim() || null;
+    if (showField('company')) payload.company = company.trim() || null;
+    if (showField('linkedin')) payload.linkedin = linkedin.trim() || null;
+    if (showField('headshot_url')) {
       payload.headshot_url = headshotUrl.trim() || null;
+    }
+    if (showPlacement) {
+      payload.chart_level = chartLevel;
+      payload.leads_program = leadsProgram;
     }
 
     try {
@@ -136,17 +185,42 @@ export default function PersonForm({
         {isEditing ? 'Edit Person' : 'Add Person'}
       </h2>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="name">Name *</Label>
-          <Input
-            id="name"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            placeholder="Full name"
-          />
-        </div>
+        {usesMemberPicker ? (
+          <div className="space-y-2">
+            <Label htmlFor="member-search">Member *</Label>
+            <MemberPicker
+              groupSlug={groupSlug}
+              value={member}
+              onChange={setMember}
+            />
+          </div>
+        ) : profile ? (
+          <div className="space-y-2">
+            <Label>Member</Label>
+            <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+              <MemberSummary member={profile} />
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Label htmlFor="name">Name *</Label>
+            <Input
+              id="name"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Full name"
+            />
+          </div>
+        )}
 
-        {fields.includes('title') && (
+        {profile && (
+          <p className="text-xs text-gray-500">
+            Name, school and LinkedIn come from the member&apos;s profile. Fill
+            in anything below that their profile doesn&apos;t have.
+          </p>
+        )}
+
+        {showField('title') && (
           <div className="space-y-2">
             <Label htmlFor="title">Title</Label>
             <Input
@@ -158,7 +232,7 @@ export default function PersonForm({
           </div>
         )}
 
-        {fields.includes('school') && (
+        {showField('school') && (
           <div className="space-y-2">
             <Label htmlFor="school">School</Label>
             <Input
@@ -170,7 +244,7 @@ export default function PersonForm({
           </div>
         )}
 
-        {fields.includes('company') && (
+        {showField('company') && (
           <div className="space-y-2">
             <Label htmlFor="company">Company</Label>
             <Input
@@ -182,7 +256,7 @@ export default function PersonForm({
           </div>
         )}
 
-        {fields.includes('linkedin') && (
+        {showField('linkedin') && (
           <div className="space-y-2">
             <Label htmlFor="linkedin">LinkedIn URL</Label>
             <Input
@@ -194,7 +268,7 @@ export default function PersonForm({
           </div>
         )}
 
-        {fields.includes('headshot_url') && (
+        {showField('headshot_url') && (
           <div className="space-y-2">
             <Label>Headshot</Label>
             <CmsImageUpload
@@ -207,6 +281,15 @@ export default function PersonForm({
               label="Headshot"
             />
           </div>
+        )}
+
+        {showPlacement && (
+          <ChartPlacementFields
+            level={chartLevel}
+            program={leadsProgram}
+            onLevelChange={setChartLevel}
+            onProgramChange={setLeadsProgram}
+          />
         )}
 
         <CmsFormFooter

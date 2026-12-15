@@ -11,25 +11,13 @@ import { cn } from '@/utils';
 import type {
   OrgChart,
   OrgChartViewer,
-  OrgOfficer,
   OrgPerson,
   OrgSeat,
-  OrgSeatSlug,
   UserProgram,
 } from '@/types';
 
 // Reads the signed-in user's session; never prerender.
 export const dynamic = 'force-dynamic';
-
-// Everyone reporting to the CEO, left to right. The COOs sit at the ends,
-// above their program's pods.
-const DIRECT_REPORTS: OrgSeatSlug[] = [
-  'coo-value',
-  'cio',
-  'vp-education',
-  'cto',
-  'coo-quant',
-];
 
 // ============================================================================
 // Building blocks
@@ -59,11 +47,9 @@ function LeaderCard({
         {title ?? 'Officer'}
       </p>
       <div className="mt-1 space-y-0.5">
-        {people.length === 0 ? (
-          <p className="text-sm italic text-gray-400">Vacant</p>
-        ) : (
-          people.map(p => <PersonName key={p.id} person={p} />)
-        )}
+        {people.map(p => (
+          <PersonName key={p.id} person={p} />
+        ))}
       </div>
     </div>
   );
@@ -75,24 +61,31 @@ function SeatCard({ seat, className }: { seat: OrgSeat; className?: string }) {
   );
 }
 
-/** CMS officers whose title doesn't map to a chart slot. */
-function OtherOfficers({ officers }: { officers: OrgOfficer[] }) {
+/** A centered, wrapping row of cards. */
+function SeatRow({ seats }: { seats: OrgSeat[] }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-4">
+      {seats.map(seat => (
+        <SeatCard key={seat.key} seat={seat} />
+      ))}
+    </div>
+  );
+}
+
+/** Officers not placed in the hierarchy. */
+function OtherOfficers({ seats }: { seats: OrgSeat[] }) {
   return (
     <div className="mt-6">
       <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
         Other officers
       </p>
-      <div className="flex flex-wrap justify-center gap-4">
-        {officers.map(o => (
-          <LeaderCard key={o.id} title={o.title} people={[o]} />
-        ))}
-      </div>
+      <SeatRow seats={seats} />
     </div>
   );
 }
 
 /**
- * The CEO's direct reports on one bracket. On narrow screens the cards
+ * The top row's direct reports on one bracket. On narrow screens the cards
  * wrap and the bracket lines are hidden.
  */
 function DirectReports({ seats }: { seats: OrgSeat[] }) {
@@ -100,7 +93,7 @@ function DirectReports({ seats }: { seats: OrgSeat[] }) {
     <ul className="flex flex-wrap justify-center gap-4 xl:flex-nowrap xl:gap-0">
       {seats.map(seat => (
         <li
-          key={seat.slug}
+          key={seat.key}
           className="relative flex justify-center xl:flex-1 xl:px-2 xl:pt-6 xl:before:absolute xl:before:inset-x-0 xl:before:top-0 xl:before:border-t xl:before:border-gray-300 xl:after:absolute xl:after:left-1/2 xl:after:top-0 xl:after:h-6 xl:after:border-l xl:after:border-gray-300 xl:first:before:left-1/2 xl:last:before:right-1/2"
         >
           <SeatCard
@@ -118,8 +111,12 @@ function DirectReports({ seats }: { seats: OrgSeat[] }) {
 // ============================================================================
 
 const EMPTY_CHART: OrgChart = {
-  seats: [],
-  otherOfficers: [],
+  leadership: {
+    top: [],
+    reports: [],
+    other: [],
+    programLeads: { value: [], quant: [] },
+  },
   pods: [],
   unassigned: [],
 };
@@ -155,22 +152,22 @@ async function loadChart(): Promise<{
   };
 }
 
-function cooDetail(coo: OrgSeat | undefined): string {
-  const names = coo?.people.map(p => p.name).join(', ');
-  return `${coo?.title ?? 'COO'}: ${names || 'Vacant'}`;
+/** Pod section header detail, e.g. "COO (Value): Jane Doe". */
+function programLeadDetail(seats: OrgSeat[]): string {
+  return seats
+    .map(seat => {
+      const names = seat.people.map(p => p.name).join(', ');
+      return seat.title ? `${seat.title}: ${names}` : names;
+    })
+    .join(' · ');
 }
 
 export default async function OrgChartPage() {
   const { chart, viewer } = await loadChart();
-
-  const bySlug = new Map(chart.seats.map(s => [s.slug, s]));
-  const ceo = bySlug.get('ceo');
-  const directReports = DIRECT_REPORTS.map(s => bySlug.get(s)).filter(
-    (s): s is OrgSeat => !!s
-  );
+  const { top, reports, other, programLeads } = chart.leadership;
   const programDetails: Record<UserProgram, string> = {
-    value: cooDetail(bySlug.get('coo-value')),
-    quant: cooDetail(bySlug.get('coo-quant')),
+    value: programLeadDetail(programLeads.value),
+    quant: programLeadDetail(programLeads.quant),
   };
 
   return (
@@ -182,18 +179,14 @@ export default async function OrgChartPage() {
 
       {/* Leadership */}
       <section aria-label="Leadership">
-        {ceo && (
+        {top.length > 0 && (
           <>
-            <div className="flex justify-center">
-              <SeatCard seat={ceo} />
-            </div>
-            {directReports.length > 0 && <Connector />}
+            <SeatRow seats={top} />
+            {reports.length > 0 && <Connector />}
           </>
         )}
-        {directReports.length > 0 && <DirectReports seats={directReports} />}
-        {chart.otherOfficers.length > 0 && (
-          <OtherOfficers officers={chart.otherOfficers} />
-        )}
+        {reports.length > 0 && <DirectReports seats={reports} />}
+        {other.length > 0 && <OtherOfficers seats={other} />}
       </section>
 
       <PodBoard

@@ -1,13 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SCHOOL_LABELS } from '@/components/portal/constants';
 import { getCmsPeople } from '@/lib/cms/queries';
+import type { CmsPerson } from '@/lib/cms/types';
 import { UNIVERSITIES } from '@/lib/constants/universities';
 import type {
   OrgChart,
-  OrgOfficer,
+  OrgLeadership,
   OrgPerson,
   OrgSeat,
-  OrgSeatSlug,
   Pod,
   PodMember,
   PodRoster,
@@ -18,36 +18,6 @@ import type {
 // ============================================================================
 // Leadership (from the CMS `officers` group)
 // ============================================================================
-
-/** Chart slots, in display order. */
-const SEATS: { slug: OrgSeatSlug; title: string }[] = [
-  { slug: 'ceo', title: 'CEO' },
-  { slug: 'cio', title: 'CIO' },
-  { slug: 'vp-education', title: 'VP Education' },
-  { slug: 'cto', title: 'CTO' },
-  { slug: 'coo-value', title: 'COO (Value)' },
-  { slug: 'coo-quant', title: 'COO (Systematic)' },
-];
-
-/**
- * Map a free-text CMS officer title to a chart slot.
- * Returns null for titles that don't fit a slot (shown as "Other officers").
- */
-export function matchOfficerSeat(title: string | null): OrgSeatSlug | null {
-  if (!title) return null;
-  const t = title.toLowerCase();
-
-  if (/\bcoo\b|chief operating/.test(t)) {
-    if (/quant|systematic/.test(t)) return 'coo-quant';
-    if (/value|fundamental/.test(t)) return 'coo-value';
-    return null;
-  }
-  if (/\bcio\b|chief investment/.test(t)) return 'cio';
-  if (/\bcto\b|chief technology/.test(t)) return 'cto';
-  if (/\bceo\b|chief executive|^(co-?)?president\b/.test(t)) return 'ceo';
-  if (/education/.test(t)) return 'vp-education';
-  return null;
-}
 
 /** Short chapter label from a slug ('columbia') or full name ('Columbia University'). */
 function shortSchool(value: string | null | undefined): string | null {
@@ -60,13 +30,13 @@ function shortSchool(value: string | null | undefined): string | null {
   return uni ? (SCHOOL_LABELS[uni.name] ?? uni.displayName) : v;
 }
 
-async function getLeadership(): Promise<
-  Pick<OrgChart, 'seats' | 'otherOfficers'>
-> {
-  const officers = await getCmsPeople('officers');
-  const seats: OrgSeat[] = SEATS.map(s => ({ ...s, people: [] }));
-  const bySlug = new Map(seats.map(s => [s.slug, s]));
-  const otherOfficers: OrgOfficer[] = [];
+/**
+ * One card per title, in list order. Titles match case-insensitively, so
+ * co-holders share a card; officers without a title get a card each.
+ */
+function groupByTitle(officers: CmsPerson[]): OrgSeat[] {
+  const seats: OrgSeat[] = [];
+  const byTitle = new Map<string, OrgSeat>();
 
   for (const officer of officers) {
     const person: OrgPerson = {
@@ -74,12 +44,43 @@ async function getLeadership(): Promise<
       name: officer.name,
       school: shortSchool(officer.school),
     };
-    const slug = matchOfficerSeat(officer.title);
-    if (slug) bySlug.get(slug)!.people.push(person);
-    else otherOfficers.push({ ...person, title: officer.title });
+    const title = officer.title?.trim() || null;
+    const titleKey = title?.toLowerCase();
+    const existing = titleKey ? byTitle.get(titleKey) : undefined;
+    if (existing) {
+      existing.people.push(person);
+      continue;
+    }
+    const seat: OrgSeat = {
+      key: titleKey ? `title:${titleKey}` : `person:${officer.id}`,
+      title,
+      people: [person],
+    };
+    seats.push(seat);
+    if (titleKey) byTitle.set(titleKey, seat);
   }
 
-  return { seats, otherOfficers };
+  return seats;
+}
+
+/**
+ * Lay out officers from the placement admins set on each entry. `officers`
+ * must already be in list (sort_order) order, which is left-to-right order.
+ */
+export function buildLeadership(officers: CmsPerson[]): OrgLeadership {
+  return {
+    top: groupByTitle(officers.filter(o => o.chart_level === 'top')),
+    reports: groupByTitle(officers.filter(o => o.chart_level === 'reports')),
+    other: groupByTitle(officers.filter(o => o.chart_level === null)),
+    programLeads: {
+      value: groupByTitle(officers.filter(o => o.leads_program === 'value')),
+      quant: groupByTitle(officers.filter(o => o.leads_program === 'quant')),
+    },
+  };
+}
+
+async function getLeadership(): Promise<OrgLeadership> {
+  return buildLeadership(await getCmsPeople('officers'));
 }
 
 // ============================================================================
@@ -232,5 +233,5 @@ export async function getOrgChart(supabase: SupabaseClient): Promise<OrgChart> {
     getLeadership(),
     getPodRoster(supabase),
   ]);
-  return { ...leadership, ...roster };
+  return { leadership, ...roster };
 }

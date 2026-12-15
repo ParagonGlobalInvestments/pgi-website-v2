@@ -64,14 +64,6 @@ export interface ApiResponse<T> {
 // Org chart
 // ---------------------------------------------------------------------------
 
-export type OrgSeatSlug =
-  | 'ceo'
-  | 'cio'
-  | 'vp-education'
-  | 'cto'
-  | 'coo-value'
-  | 'coo-quant';
-
 export type PodSeat = 'committee' | 'pm' | 'analyst';
 
 export interface OrgPerson {
@@ -80,16 +72,26 @@ export interface OrgPerson {
   school: string | null; // short chapter label, e.g. 'Columbia'
 }
 
-/** A leadership slot on the chart; `people` is empty when vacant. */
+/** A leadership card: one title and everyone who holds it. */
 export interface OrgSeat {
-  slug: OrgSeatSlug;
-  title: string;
+  /** Unique within its row. */
+  key: string;
+  title: string | null;
   people: OrgPerson[];
 }
 
-/** A CMS officer whose title doesn't map to a chart slot. */
-export interface OrgOfficer extends OrgPerson {
-  title: string | null;
+/**
+ * Officers laid out by the placement set on each CMS entry. Each row is in
+ * Officers list order.
+ */
+export interface OrgLeadership {
+  top: OrgSeat[];
+  /** Report to the top row. */
+  reports: OrgSeat[];
+  /** Not placed in the hierarchy; listed separately. */
+  other: OrgSeat[];
+  /** Officers named in each program's pod section header. */
+  programLeads: Record<UserProgram, OrgSeat[]>;
 }
 
 /**
@@ -122,8 +124,7 @@ export interface PodRoster {
 }
 
 export interface OrgChart extends PodRoster {
-  seats: OrgSeat[];
-  otherOfficers: OrgOfficer[];
+  leadership: OrgLeadership;
 }
 
 /** Who is viewing the org chart and what they may edit. */

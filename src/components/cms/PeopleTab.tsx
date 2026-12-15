@@ -9,10 +9,14 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select';
+import { ArrowLeftRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import PersonForm from './PersonForm';
+import ReplaceOfficerForm from './ReplaceOfficerForm';
+import { chartPlacementLabel } from './ChartPlacementFields';
 import { CmsTabLayout, type CmsColumn } from './CmsTabLayout';
 import { useCmsData } from '@/hooks/useCmsData';
-import type { CmsPerson, PeopleGroupSlug } from '@/lib/cms/types';
+import type { AdminCmsPerson, PeopleGroupSlug } from '@/lib/cms/types';
 import { PEOPLE_GROUPS } from '@/lib/cms/types';
 
 const IMAGE_FIELDS = ['headshot_url', 'banner_url'];
@@ -20,20 +24,24 @@ const IMAGE_FIELDS = ['headshot_url', 'banner_url'];
 export default function PeopleTab() {
   const [groupSlug, setGroupSlug] = useState<PeopleGroupSlug>('officers');
   const [formOpen, setFormOpen] = useState(false);
-  const [editingPerson, setEditingPerson] = useState<CmsPerson | undefined>(
-    undefined
-  );
+  const [editingPerson, setEditingPerson] = useState<
+    AdminCmsPerson | undefined
+  >(undefined);
+
+  const [replacingPerson, setReplacingPerson] = useState<
+    AdminCmsPerson | undefined
+  >(undefined);
 
   const groupConfig = PEOPLE_GROUPS.find(g => g.slug === groupSlug);
 
   const { items, loading, refetch, handleDragEnd, handleDelete, sensors } =
-    useCmsData<CmsPerson>({
+    useCmsData<AdminCmsPerson>({
       endpoint: '/api/admin/people',
       sortBy: 'sort_order',
       query: `group=${groupSlug}`,
     });
 
-  const getDetailValue = (person: CmsPerson): string => {
+  const getDetailValue = (person: AdminCmsPerson): string => {
     if (!groupConfig) return '';
     const fields = groupConfig.fields.filter(
       f => f !== 'linkedin' && !IMAGE_FIELDS.includes(f)
@@ -42,6 +50,9 @@ export default function PeopleTab() {
     for (const f of fields) {
       const val = person[f];
       if (val) parts.push(val);
+    }
+    if (groupConfig.chartPlacement) {
+      parts.push(chartPlacementLabel(person.chart_level, person.leads_program));
     }
     return parts.join(' / ') || '--';
   };
@@ -57,10 +68,12 @@ export default function PeopleTab() {
       school: 'School',
       company: 'Company',
     };
-    return fields.map(f => labels[f] || f).join(' / ');
+    const headers = fields.map(f => labels[f] || f);
+    if (groupConfig.chartPlacement) headers.push('Org chart');
+    return headers.join(' / ');
   };
 
-  const columns: CmsColumn<CmsPerson>[] = useMemo(
+  const columns: CmsColumn<AdminCmsPerson>[] = useMemo(
     () => [
       {
         header: 'Name',
@@ -145,6 +158,36 @@ export default function PeopleTab() {
         sensors={sensors}
         emptyMessage="No people in this group yet."
         itemLabel={person => person.name}
+        rowActions={
+          groupConfig?.membersOnly
+            ? person => (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 sm:h-8 sm:w-8"
+                  aria-label={`Replace ${person.name}`}
+                  title="Replace with another member"
+                  onClick={() => setReplacingPerson(person)}
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </Button>
+              )
+            : undefined
+        }
+      />
+
+      <ReplaceOfficerForm
+        key={`replace-${replacingPerson?.id ?? 'none'}`}
+        open={Boolean(replacingPerson)}
+        onOpenChange={o => {
+          if (!o) setReplacingPerson(undefined);
+        }}
+        groupSlug={groupSlug}
+        person={replacingPerson}
+        onSaved={() => {
+          setReplacingPerson(undefined);
+          refetch();
+        }}
       />
 
       <PersonForm

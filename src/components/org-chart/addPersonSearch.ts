@@ -19,12 +19,12 @@ export const MIN_QUERY_LENGTH = 2;
  * The latest finished search, tagged with the query it answers, or null
  * before any search has finished.
  */
-export type SearchResults =
-  | { query: string; status: 'found'; candidates: Candidate[] }
+export type SearchResults<C extends Candidate = Candidate> =
+  | { query: string; status: 'found'; candidates: C[] }
   | { query: string; status: 'failed' }
   | null;
 
-export type SearchView =
+export type SearchView<C extends Candidate = Candidate> =
   /** The input is too short to search. */
   | { kind: 'hint' }
   /** A search is pending and there is nothing to show yet. */
@@ -37,7 +37,7 @@ export type SearchView =
    * false` only says the results match the input; a repeat search for the
    * same query (e.g. after deleting and retyping a letter) may be in flight.
    */
-  | { kind: 'results'; candidates: Candidate[]; stale: boolean };
+  | { kind: 'results'; candidates: C[]; stale: boolean };
 
 /** The query to search for, or null when the input is too short. */
 export function searchQuery(input: string): string | null {
@@ -45,7 +45,10 @@ export function searchQuery(input: string): string | null {
   return q.length >= MIN_QUERY_LENGTH ? q : null;
 }
 
-export function searchView(input: string, results: SearchResults): SearchView {
+export function searchView<C extends Candidate>(
+  input: string,
+  results: SearchResults<C>
+): SearchView<C> {
   const q = searchQuery(input);
   if (q === null) return { kind: 'hint' };
   if (results === null) return { kind: 'searching' };
@@ -59,10 +62,10 @@ export function searchView(input: string, results: SearchResults): SearchView {
 }
 
 /** Drop a candidate once they've been added to the chart. */
-export function withoutCandidate(
-  results: SearchResults,
+export function withoutCandidate<C extends Candidate>(
+  results: SearchResults<C>,
   id: string
-): SearchResults {
+): SearchResults<C> {
   return results?.status === 'found'
     ? { ...results, candidates: results.candidates.filter(c => c.id !== id) }
     : results;
