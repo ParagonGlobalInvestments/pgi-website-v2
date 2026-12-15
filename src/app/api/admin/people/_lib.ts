@@ -1,17 +1,11 @@
 import {
   PEOPLE_GROUPS,
-  type CmsPerson,
+  parseChartLevel,
+  parseLeadsProgram,
+  type AdminCmsPerson,
   type PeopleGroupSlug,
 } from '@/lib/cms/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
-
-export type AdminPersonType = 'user' | 'alumni';
-
-export interface AdminCmsPerson extends CmsPerson {
-  person_type: AdminPersonType;
-  user_id: string | null;
-  source_cms_person_id: string | null;
-}
 
 interface UserMembershipRow {
   id: string;
@@ -45,6 +39,8 @@ interface UserMembershipRow {
         linkedin: string | null;
         headshot_url: string | null;
         banner_url: string | null;
+        chart_level: string | null;
+        leads_program: string | null;
       }
     | {
         name: string | null;
@@ -54,6 +50,8 @@ interface UserMembershipRow {
         linkedin: string | null;
         headshot_url: string | null;
         banner_url: string | null;
+        chart_level: string | null;
+        leads_program: string | null;
       }[]
     | null;
 }
@@ -137,6 +135,8 @@ export function mapUserMembershipToPerson(
     linkedin: normalizeNullable(user?.linkedin_url ?? source?.linkedin),
     headshot_url: normalizeNullable(source?.headshot_url),
     banner_url: normalizeNullable(source?.banner_url),
+    chart_level: parseChartLevel(source?.chart_level),
+    leads_program: parseLeadsProgram(source?.leads_program),
     sort_order: row.sort_order ?? 0,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -174,7 +174,9 @@ export async function listAdminPeople(
         company,
         linkedin,
         headshot_url,
-        banner_url
+        banner_url,
+        chart_level,
+        leads_program
       )
     `
     )
@@ -227,7 +229,9 @@ export async function getAdminPersonByExternalId(
         company,
         linkedin,
         headshot_url,
-        banner_url
+        banner_url,
+        chart_level,
+        leads_program
       )
     `
     )
@@ -237,4 +241,26 @@ export async function getAdminPersonByExternalId(
   if (error) throw error;
   if (!data) return null;
   return mapUserMembershipToPerson(data as UserMembershipRow);
+}
+
+/**
+ * Members-only groups (e.g. officers) take a current member, not free text.
+ * Returns an error message when the user can't be added, or null when they can.
+ */
+export async function checkCurrentMember(
+  supabase: SupabaseClient,
+  userId: string | null
+): Promise<string | null> {
+  if (!userId) return 'Select a current member';
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('status')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return 'Member not found';
+  if (data.status !== 'active') return 'Only current members can be added';
+  return null;
 }

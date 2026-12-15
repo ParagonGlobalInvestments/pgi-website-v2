@@ -146,7 +146,7 @@ export function SectionHeader({
       <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-900">
         {title}
       </h2>
-      <p className="text-xs text-gray-500">{detail}</p>
+      {detail && <p className="text-xs text-gray-500">{detail}</p>}
     </div>
   );
 }

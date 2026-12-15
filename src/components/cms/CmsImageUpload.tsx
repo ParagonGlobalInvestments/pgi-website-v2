@@ -3,18 +3,51 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { toast } from 'sonner';
-import { Upload, X } from 'lucide-react';
+import { Crop, Upload, X } from 'lucide-react';
+import ImageCropper from '@/components/cms/ImageCropper';
+import { originalBaseOf, originalUrlFor } from '@/lib/cms/imageCrop';
+
+/** What a crop is made from; decides how its original is stored. */
+type CropSource =
+  /** A new upload. `src` is a blob URL of it. */
+  | { kind: 'file'; file: File }
+  /** A re-crop of an original already in storage. */
+  | { kind: 'stored'; originalBase: string }
+  /** A re-crop of a photo uploaded before cropping; it's its own original. */
+  | { kind: 'legacy' };
 
 /**
- * Upload lifecycle. While uploading, a local blob preview is shown; otherwise
- * the preview is `value` (empty or the uploaded URL). Only the latest upload
- * may settle the state, so a superseded or cleared upload is ignored.
+ * Upload lifecycle. With `crop`, a chosen file (or the current photo, via
+ * "Adjust crop") is cropped before uploading. While uploading, a local blob
+ * preview is shown; otherwise the preview is `value` (empty or the uploaded
+ * URL). Only the latest upload may settle the state, so a superseded or
+ * cleared upload is ignored.
  */
 type UploadState =
   | { status: 'idle' }
+  | { status: 'cropping'; src: string; source: CropSource }
   | { status: 'uploading'; localUrl: string };
 
 const IDLE: UploadState = { status: 'idle' };
+
+const CROPPABLE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/** A photo that's been chosen but isn't in `value` yet. */
+export type ImageUploadPending = 'cropping' | 'uploading' | null;
+
+/** Why a form can't be saved yet, or null when the photo is settled. */
+export function pendingImageMessage(
+  pending: ImageUploadPending,
+  label: string
+): string | null {
+  if (pending === 'cropping') {
+    return `Click "Use photo" to finish the ${label.toLowerCase()}, or cancel the crop`;
+  }
+  if (pending === 'uploading') {
+    return `Wait for the ${label.toLowerCase()} to finish uploading`;
+  }
+  return null;
+}
 
 interface CmsImageUploadProps {
   folder: string;
@@ -24,6 +57,13 @@ interface CmsImageUploadProps {
   onAutoClear?: () => void;
   shape?: 'circle' | 'contain';
   label: string;
+  /** Crop to a square (shown as a circle) before uploading. */
+  crop?: boolean;
+  /**
+   * Reports a chosen photo that isn't saved to `value` yet (crop not
+   * confirmed, or still uploading), so the form can hold off saving.
+   */
+  onPendingChange?: (pending: ImageUploadPending) => void;
 }
 
 export default function CmsImageUpload({
@@ -34,30 +74,47 @@ export default function CmsImageUpload({
   onAutoClear,
   shape = 'circle',
   label,
+  crop = false,
+  onPendingChange,
 }: CmsImageUploadProps) {
   const [state, setState] = useState<UploadState>(IDLE);
+
+  const pending: ImageUploadPending =
+    state.status === 'idle' ? null : state.status;
+  useEffect(() => {
+    if (!onPendingChange) return;
+    onPendingChange(pending);
+    return () => onPendingChange(null);
+  }, [pending, onPendingChange]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Id of the latest upload; bumping it orphans any upload still in flight.
   const latestUpload = useRef(0);
 
-  // Release the local blob preview once the upload settles, or on unmount.
-  const localUrl = state.status === 'uploading' ? state.localUrl : null;
+  // Release blob URLs (upload preview, file being cropped) once the state
+  // moves on, or on unmount.
+  const blobUrl =
+    state.status === 'uploading'
+      ? state.localUrl
+      : state.status === 'cropping' && state.source.kind === 'file'
+        ? state.src
+        : null;
   useEffect(() => {
-    if (!localUrl) return;
-    return () => URL.revokeObjectURL(localUrl);
-  }, [localUrl]);
+    if (!blobUrl) return;
+    return () => URL.revokeObjectURL(blobUrl);
+  }, [blobUrl]);
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
 
-    const allowedTypes = [
-      'image/png',
-      'image/jpeg',
-      'image/webp',
-      'image/svg+xml',
-    ];
+    const allowedTypes = crop
+      ? CROPPABLE_TYPES
+      : [...CROPPABLE_TYPES, 'image/svg+xml'];
     if (!allowedTypes.includes(file.type)) {
-      toast.error('Invalid file type. Use PNG, JPEG, WebP, or SVG.');
+      toast.error(
+        crop
+          ? 'Invalid file type. Use PNG, JPEG, or WebP.'
+          : 'Invalid file type. Use PNG, JPEG, WebP, or SVG.'
+      );
       return;
     }
 
@@ -66,13 +123,67 @@ export default function CmsImageUpload({
       return;
     }
 
+    if (crop) {
+      setState({
+        status: 'cropping',
+        src: URL.createObjectURL(file),
+        source: { kind: 'file', file },
+      });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    await upload(formData, file);
+  };
+
+  const startAdjustCrop = () => {
+    const originalBase = originalBaseOf(value);
+    const originalUrl = originalUrlFor(value);
+    setState(
+      originalBase && originalUrl
+        ? {
+            status: 'cropping',
+            src: originalUrl,
+            source: { kind: 'stored', originalBase },
+          }
+        : { status: 'cropping', src: value, source: { kind: 'legacy' } }
+    );
+  };
+
+  const confirmCrop = async (cropped: Blob) => {
+    if (state.status !== 'cropping') return;
+    const ext = cropped.type === 'image/webp' ? 'webp' : 'png';
+    const formData = new FormData();
+    formData.append(
+      'file',
+      new File([cropped], `crop.${ext}`, { type: cropped.type })
+    );
+
+    const { source } = state;
+    if (source.kind === 'file') {
+      formData.append('original', source.file);
+    } else if (source.kind === 'stored') {
+      formData.append('original_base', source.originalBase);
+    } else {
+      // Keep the uncropped photo as the original for later adjustments.
+      const res = await fetch(state.src);
+      if (!res.ok) throw new Error("Couldn't read the current photo");
+      const original = await res.blob();
+      formData.append(
+        'original',
+        new File([original], 'original', { type: original.type })
+      );
+    }
+
+    await upload(formData, cropped);
+  };
+
+  const upload = async (formData: FormData, preview: Blob) => {
     const id = ++latestUpload.current;
-    setState({ status: 'uploading', localUrl: URL.createObjectURL(file) });
+    setState({ status: 'uploading', localUrl: URL.createObjectURL(preview) });
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
       const res = await fetch(`/api/admin/upload?folder=${folder}`, {
         method: 'POST',
         body: formData,
@@ -102,6 +213,7 @@ export default function CmsImageUpload({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    if (state.status === 'cropping') return;
     const file = e.dataTransfer.files[0];
     if (file) handleFileUpload(file);
   };
@@ -134,7 +246,13 @@ export default function CmsImageUpload({
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
-      {previewUrl ? (
+      {state.status === 'cropping' ? (
+        <ImageCropper
+          src={state.src}
+          onConfirm={confirmCrop}
+          onCancel={() => setState(IDLE)}
+        />
+      ) : previewUrl ? (
         <div className="relative flex items-center justify-center">
           <Image
             src={previewUrl}
@@ -155,6 +273,16 @@ export default function CmsImageUpload({
           >
             <X className="h-3 w-3" />
           </button>
+          {crop && value && state.status === 'idle' && (
+            <button
+              type="button"
+              onClick={startAdjustCrop}
+              className="absolute bottom-0 right-0 inline-flex items-center gap-1 rounded-md bg-white/90 px-2 py-1 text-xs text-gray-700 shadow-sm hover:bg-white"
+            >
+              <Crop className="h-3 w-3" aria-hidden />
+              Adjust crop
+            </button>
+          )}
         </div>
       ) : (
         <div className={isCircle ? 'text-center py-2' : 'text-center py-4'}>
@@ -176,18 +304,24 @@ export default function CmsImageUpload({
             </button>
           </p>
           <p className="text-xs text-gray-400 mt-1">
-            PNG, JPEG, WebP, SVG (max 5MB)
+            {crop ? 'PNG, JPEG, WebP' : 'PNG, JPEG, WebP, SVG'} (max 5MB)
           </p>
         </div>
       )}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        accept={
+          crop
+            ? CROPPABLE_TYPES.join(',')
+            : 'image/png,image/jpeg,image/webp,image/svg+xml'
+        }
         className="hidden"
         aria-label={`Upload ${label.toLowerCase()} image`}
         onChange={e => {
           const file = e.target.files?.[0];
+          // Allow choosing the same file again, e.g. after cancelling a crop.
+          e.target.value = '';
           if (file) handleFileUpload(file);
         }}
       />

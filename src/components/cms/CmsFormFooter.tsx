@@ -8,6 +8,8 @@ interface CmsFormFooterProps {
   /** Disables submit without the saving spinner (e.g. while uploading). */
   disabled?: boolean;
   isEditing: boolean;
+  /** Overrides the "Update" / "Create" submit label. */
+  submitLabel?: string;
   onCancel: () => void;
 }
 
@@ -15,6 +17,7 @@ export default function CmsFormFooter({
   saving,
   disabled = false,
   isEditing,
+  submitLabel,
   onCancel,
 }: CmsFormFooterProps) {
   return (
@@ -28,7 +31,7 @@ export default function CmsFormFooter({
         ) : (
           <Save className="h-4 w-4 mr-1" />
         )}
-        {isEditing ? 'Update' : 'Create'}
+        {submitLabel ?? (isEditing ? 'Update' : 'Create')}
       </Button>
     </div>
   );

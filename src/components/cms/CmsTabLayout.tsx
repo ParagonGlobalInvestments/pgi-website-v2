@@ -45,6 +45,8 @@ interface CmsTabLayoutProps<T extends { id: string }> {
   headerLeft?: React.ReactNode;
   /** Accessible name getter for edit/delete buttons */
   itemLabel?: (item: T) => string;
+  /** Extra per-row buttons, shown before Edit. */
+  rowActions?: (item: T) => React.ReactNode;
 }
 
 export function CmsTabLayout<T extends { id: string }>({
@@ -61,6 +63,7 @@ export function CmsTabLayout<T extends { id: string }>({
   emptyMessage,
   headerLeft,
   itemLabel,
+  rowActions,
 }: CmsTabLayoutProps<T>) {
   const countLabel = `${count} ${count === 1 ? noun[0] : noun[1]}`;
   const empty = emptyMessage ?? `No ${noun[1]} yet.`;
@@ -102,7 +105,9 @@ export function CmsTabLayout<T extends { id: string }>({
                       {col.header}
                     </TableHead>
                   ))}
-                  <TableHead className="w-16 sm:w-20 text-right">
+                  <TableHead
+                    className={`${rowActions ? 'w-24 sm:w-28' : 'w-16 sm:w-20'} text-right`}
+                  >
                     <span className="sr-only sm:not-sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
@@ -121,6 +126,7 @@ export function CmsTabLayout<T extends { id: string }>({
                       ))}
                       <TableCell className="px-2 sm:px-4">
                         <div className="flex items-center justify-end gap-0.5 sm:gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                          {rowActions?.(item)}
                           <Button
                             variant="ghost"
                             size="icon"

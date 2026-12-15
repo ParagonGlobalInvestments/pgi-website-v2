@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/requireAdmin';
 import { requireSupabaseAdminClient } from '@/lib/supabase/admin';
-import type { PeopleGroupSlug } from '@/lib/cms/types';
+import {
+  isMembersOnlyGroup,
+  parseChartLevel,
+  parseLeadsProgram,
+  type PeopleGroupSlug,
+} from '@/lib/cms/types';
 import { revalidatePeople } from '@/lib/cms/revalidate';
 import { toSchoolSlug } from '@/lib/constants/universities';
 import {
@@ -9,6 +14,7 @@ import {
   requiresChapterSchool,
 } from '@/lib/members/lifecycle';
 import {
+  checkCurrentMember,
   getAdminPersonByExternalId,
   isMembershipSchemaError,
   isPeopleGroupSlug,
@@ -158,6 +164,12 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     if (hasOwn(body, 'banner_url')) {
       sourceFieldUpdates.banner_url = trimNullable(body.banner_url);
     }
+    if (hasOwn(body, 'chart_level')) {
+      sourceFieldUpdates.chart_level = parseChartLevel(body.chart_level);
+    }
+    if (hasOwn(body, 'leads_program')) {
+      sourceFieldUpdates.leads_program = parseLeadsProgram(body.leads_program);
+    }
 
     const hasMembershipChange = hasGroupSlugInput || sortOrderInput !== null;
     const hasUserChange = Object.keys(userUpdates).length > 0;
@@ -180,6 +192,19 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     const nextGroupSlug =
       (groupSlugInput as PeopleGroupSlug | null) ??
       (membership.group_slug as PeopleGroupSlug);
+
+    if (
+      nextGroupSlug !== membership.group_slug &&
+      isMembersOnlyGroup(nextGroupSlug)
+    ) {
+      const memberError = await checkCurrentMember(
+        supabase,
+        membership.user_id
+      );
+      if (memberError) {
+        return NextResponse.json({ error: memberError }, { status: 400 });
+      }
+    }
     const nextSortOrder = sortOrderInput ?? membership.sort_order ?? 0;
 
     let resolvedUser = {
@@ -288,6 +313,12 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
                 : null,
               banner_url: hasOwn(sourceFieldUpdates, 'banner_url')
                 ? sourceFieldUpdates.banner_url
+                : null,
+              chart_level: hasOwn(sourceFieldUpdates, 'chart_level')
+                ? sourceFieldUpdates.chart_level
+                : null,
+              leads_program: hasOwn(sourceFieldUpdates, 'leads_program')
+                ? sourceFieldUpdates.leads_program
                 : null,
             })
             .select('id')

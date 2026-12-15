@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/requireAdmin';
 import { requireSupabaseAdminClient } from '@/lib/supabase/admin';
-import type { PeopleGroupSlug } from '@/lib/cms/types';
+import {
+  hasChartPlacement,
+  isMembersOnlyGroup,
+  parseChartLevel,
+  parseLeadsProgram,
+  type OfficerChartLevel,
+  type PeopleGroupSlug,
+} from '@/lib/cms/types';
+import type { UserProgram } from '@/types';
 import { revalidatePeople } from '@/lib/cms/revalidate';
 import { toSchoolSlug } from '@/lib/constants/universities';
 import {
+  checkCurrentMember,
   getAdminPersonByExternalId,
   isMembershipSchemaError,
   isPeopleGroupSlug,
@@ -49,6 +58,8 @@ async function createOrUpdateUserMembership(params: {
     linkedin: string | null;
     headshot_url: string | null;
     banner_url: string | null;
+    chart_level: OfficerChartLevel | null;
+    leads_program: UserProgram | null;
   };
 }) {
   const supabase = requireSupabaseAdminClient();
@@ -83,6 +94,8 @@ async function createOrUpdateUserMembership(params: {
     linkedin: params.input.linkedin ?? userRow.linkedin_url ?? null,
     headshot_url: params.input.headshot_url,
     banner_url: params.input.banner_url,
+    chart_level: params.input.chart_level,
+    leads_program: params.input.leads_program,
     sort_order: params.sortOrder,
   };
 
@@ -234,9 +247,9 @@ export async function POST(req: NextRequest) {
     const groupSlug = trimRequired(body.group_slug);
     const name = trimRequired(body.name);
 
-    if (!groupSlug || !name) {
+    if (!groupSlug) {
       return NextResponse.json(
-        { error: 'group_slug and name are required' },
+        { error: 'group_slug is required' },
         { status: 400 }
       );
     }
@@ -244,6 +257,17 @@ export async function POST(req: NextRequest) {
     if (!isPeopleGroupSlug(groupSlug)) {
       return NextResponse.json(
         { error: `Invalid group_slug: ${groupSlug}` },
+        { status: 400 }
+      );
+    }
+
+    // Members-only groups take a current member by id; their name comes from
+    // their profile. Other groups match or create a user by name.
+    const membersOnly = isMembersOnlyGroup(groupSlug);
+
+    if (!membersOnly && !name) {
+      return NextResponse.json(
+        { error: 'group_slug and name are required' },
         { status: 400 }
       );
     }
@@ -256,6 +280,12 @@ export async function POST(req: NextRequest) {
       linkedin: trimNullable(body.linkedin),
       headshot_url: trimNullable(body.headshot_url),
       banner_url: trimNullable(body.banner_url),
+      chart_level: hasChartPlacement(groupSlug)
+        ? parseChartLevel(body.chart_level)
+        : null,
+      leads_program: hasChartPlacement(groupSlug)
+        ? parseLeadsProgram(body.leads_program)
+        : null,
     };
 
     const sortOrder = toNumberOrDefault(body.sort_order, DEFAULT_SORT_ORDER);
@@ -266,6 +296,17 @@ export async function POST(req: NextRequest) {
         : null;
 
     let userId = trimNullable(body.user_id);
+
+    if (membersOnly) {
+      const memberError = await checkCurrentMember(
+        requireSupabaseAdminClient(),
+        userId
+      );
+      if (memberError) {
+        return NextResponse.json({ error: memberError }, { status: 400 });
+      }
+      membershipType = 'user';
+    }
 
     if (!membershipType && userId) {
       membershipType = 'user';

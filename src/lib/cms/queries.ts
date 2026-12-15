@@ -8,6 +8,7 @@ import type {
   PeopleGroupSlug,
   SponsorType,
 } from './types';
+import { parseChartLevel, parseLeadsProgram } from './types';
 
 /**
  * Server-side CMS queries.
@@ -76,6 +77,8 @@ interface UserMembershipRow {
         linkedin: string | null;
         headshot_url: string | null;
         banner_url: string | null;
+        chart_level: string | null;
+        leads_program: string | null;
       }
     | {
         school: string | null;
@@ -84,6 +87,8 @@ interface UserMembershipRow {
         linkedin: string | null;
         headshot_url: string | null;
         banner_url: string | null;
+        chart_level: string | null;
+        leads_program: string | null;
       }[]
     | null;
 }
@@ -108,6 +113,8 @@ function mapUserMembershipToCmsPerson(row: UserMembershipRow): CmsPerson {
     linkedin: normalizeNullable(user?.linkedin_url ?? source?.linkedin),
     headshot_url: normalizeNullable(source?.headshot_url),
     banner_url: normalizeNullable(source?.banner_url),
+    chart_level: parseChartLevel(source?.chart_level),
+    leads_program: parseLeadsProgram(source?.leads_program),
     sort_order: row.sort_order ?? 0,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -148,7 +155,9 @@ async function getCmsPeopleFromMembershipTables(
           company,
           linkedin,
           headshot_url,
-          banner_url
+          banner_url,
+          chart_level,
+          leads_program
         )
       `
     )
