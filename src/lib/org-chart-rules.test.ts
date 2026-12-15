@@ -210,15 +210,33 @@ describe('moveLocally', () => {
     expect(next.pods[1].members.map(m => m.id)).toEqual(['c2']);
   });
 
-  it('demotes the current holder when a lead seat is filled', () => {
+  it('adds a Pod Leader next to the current one', () => {
     const next = moveLocally(roster, 'b', { podId: 'p1', seat: 'pm' });
     const p1 = next.pods[0].members;
     expect(p1.map(m => [m.id, m.seat])).toEqual([
+      ['lead', 'pm'],
       ['b', 'pm'],
-      ['lead', 'analyst'],
       ['a', 'analyst'],
     ]);
     expect(next.pods[1].members).toEqual([]);
+  });
+
+  it('demotes the current holder when the committee seat is filled', () => {
+    const r: PodRoster = {
+      pods: [
+        pod('p1', 1, [
+          member('chair', 'p1', 'committee'),
+          member('a', 'p1', 'analyst'),
+        ]),
+      ],
+      unassigned: [member('c', null, 'analyst')],
+    };
+    const next = moveLocally(r, 'c', { podId: 'p1', seat: 'committee' });
+    expect(next.pods[0].members.map(m => [m.id, m.seat])).toEqual([
+      ['c', 'committee'],
+      ['chair', 'analyst'],
+      ['a', 'analyst'],
+    ]);
   });
 });
 

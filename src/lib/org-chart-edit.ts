@@ -145,9 +145,9 @@ export interface MoveInput {
 }
 
 /**
- * Move a placement to a pod (or out of every pod) and seat. Filling a lead
- * seat displaces its holder: a PM becomes an analyst in the same pod; an
- * ICOMM/QCOMM member leaves the pod. Returns null when nothing changed.
+ * Move a placement to a pod (or out of every pod) and seat. Filling the
+ * ICOMM/QCOMM seat displaces its holder, who leaves the pod; a new Pod Leader
+ * joins any existing ones. Returns null when nothing changed.
  */
 export async function moveMember(
   db: SupabaseClient,

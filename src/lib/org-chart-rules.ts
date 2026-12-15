@@ -33,6 +33,14 @@ export function isLeadSeat(seat: PodSeat): seat is LeadSeat {
   return seat === 'committee' || seat === 'pm';
 }
 
+/**
+ * Whether several people can hold `seat` in one pod. A pod can have co-Pod
+ * Leaders; the ICOMM/QCOMM seat has one holder per pod.
+ */
+export function seatHoldsMany(seat: LeadSeat): boolean {
+  return seat === 'pm';
+}
+
 export function seatLabel(seat: PodSeat, program: UserProgram): string {
   if (seat === 'committee') return program === 'value' ? 'ICOMM' : 'QCOMM';
   if (seat === 'pm') return 'Pod Leader';
@@ -154,7 +162,8 @@ export function podLeadSeats(
  * Apply a move to a local copy of the roster, for an instant response to a
  * drop. `index` is the position among the target pod's analysts (or the
  * people not in a pod); it defaults to the end. The API's answer replaces
- * this, so a displaced lead-seat holder is simply shown as an analyst here.
+ * this, so a displaced ICOMM/QCOMM holder is simply shown as an analyst here.
+ * A new Pod Leader joins the pod's other Pod Leaders.
  */
 export function moveLocally(
   roster: PodRoster,
@@ -178,7 +187,9 @@ export function moveLocally(
     return [...list.slice(0, at), moved, ...list.slice(at)];
   };
   const demote = (m: PodMember): PodMember =>
-    isLeadSeat(moved.seat) && m.seat === moved.seat
+    isLeadSeat(moved.seat) &&
+    !seatHoldsMany(moved.seat) &&
+    m.seat === moved.seat
       ? { ...m, seat: 'analyst' }
       : m;
 
