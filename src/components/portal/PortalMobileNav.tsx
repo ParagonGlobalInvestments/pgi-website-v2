@@ -156,7 +156,7 @@ export function PortalMobileNav({
                   {SETTINGS_NAV_ITEM.label}
                 </Link>
                 <a
-                  href={SITE_URL}
+                  href={SITE_URL || '/'}
                   className="flex items-center text-sm px-3 py-3 rounded-md text-gray-400 hover:bg-[#002C4D] min-h-[44px]"
                   onClick={onMenuToggle}
                 >

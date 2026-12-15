@@ -84,10 +84,10 @@ function getNavigationForPhase(
   }
   // Exit flows: navigate after expand
   if (flow === 'exit:logout' && tag === 'complete') {
-    return { type: 'NAVIGATE', path: SITE_URL, mode: 'href' };
+    return { type: 'NAVIGATE', path: SITE_URL || '/', mode: 'href' };
   }
   if (flow === 'exit:back' && tag === 'complete') {
-    return { type: 'NAVIGATE', path: SITE_URL, mode: 'href' };
+    return { type: 'NAVIGATE', path: SITE_URL || '/', mode: 'href' };
   }
   return null;
 }

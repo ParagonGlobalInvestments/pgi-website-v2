@@ -38,8 +38,10 @@ export default function LogoutPage() {
 
     // Fallback timeout
     const timer = setTimeout(() => {
+      // Empty on preview builds (see next.config.mjs) — stay on this origin.
       window.location.href =
-        process.env.NEXT_PUBLIC_APP_URL || 'https://paragoninvestments.org';
+        (process.env.NEXT_PUBLIC_APP_URL ?? 'https://paragoninvestments.org') ||
+        '/';
     }, 2000);
 
     return () => clearTimeout(timer);

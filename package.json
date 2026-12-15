@@ -7,6 +7,7 @@
     "build": "opennextjs-cloudflare build",
     "preview": "npm run build && opennextjs-cloudflare preview",
     "deploy": "npm run build && opennextjs-cloudflare deploy",
+    "deploy:preview": "opennextjs-cloudflare populateCache remote && OPEN_NEXT_DEPLOY=true wrangler preview",
     "typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "start": "opennextjs-cloudflare preview",
     "lint": "eslint .",
