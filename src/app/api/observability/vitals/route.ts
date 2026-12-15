@@ -1,30 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createRateLimiter } from '@/lib/observability/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-// Rate limiting (simple in-memory, resets on deploy)
-const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT = 100;
-const RATE_WINDOW = 60 * 1000;
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitStore.get(ip);
-
-  if (!entry || now > entry.resetTime) {
-    rateLimitStore.set(ip, { count: 1, resetTime: now + RATE_WINDOW });
-    return true;
-  }
-
-  if (entry.count >= RATE_LIMIT) {
-    return false;
-  }
-
-  entry.count++;
-  return true;
-}
+// Per-IP fixed window (in memory; per isolate on Workers)
+const checkRateLimit = createRateLimiter({
+  limit: 100,
+  windowMs: 60 * 1000,
+});
 
 // Validation
 const VALID_METRICS = ['CLS', 'LCP', 'FCP', 'TTFB', 'INP', 'FID'];
@@ -43,7 +28,9 @@ interface VitalsPayload {
   deploymentId?: string;
 }
 
-function validatePayload(data: unknown): data is VitalsPayload | VitalsPayload[] {
+function validatePayload(
+  data: unknown
+): data is VitalsPayload | VitalsPayload[] {
   const items = Array.isArray(data) ? data : [data];
 
   return items.every(item => {
@@ -67,7 +54,10 @@ export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
     if (!checkRateLimit(ip)) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+      return NextResponse.json(
+        { error: 'Rate limit exceeded' },
+        { status: 429 }
+      );
     }
 
     const body = await req.json();
@@ -89,13 +79,18 @@ export async function POST(req: NextRequest) {
       browser: item.browser?.slice(0, 100) || null,
       os: item.os?.slice(0, 100) || null,
       deployment_id: item.deploymentId?.slice(0, 100) || null,
-      environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
+      environment:
+        process.env.NODE_ENV === 'production' ? 'production' : 'development',
     }));
 
     const supabase = getSupabaseAdminClient();
     if (!supabase) {
       // Gracefully degrade if Supabase not configured
-      return NextResponse.json({ success: true, count: 0, note: 'Observability disabled' });
+      return NextResponse.json({
+        success: true,
+        count: 0,
+        note: 'Observability disabled',
+      });
     }
 
     const { error } = await supabase.from('obs_vitals').insert(records);
@@ -103,7 +98,11 @@ export async function POST(req: NextRequest) {
     if (error) {
       console.error('Failed to insert vitals:', error.message);
       // Don't fail the request - observability should be non-blocking
-      return NextResponse.json({ success: true, count: 0, note: 'Storage unavailable' });
+      return NextResponse.json({
+        success: true,
+        count: 0,
+        note: 'Storage unavailable',
+      });
     }
 
     return NextResponse.json({ success: true, count: records.length });

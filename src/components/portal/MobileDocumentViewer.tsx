@@ -10,18 +10,13 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Download,
-  FileText,
-  Table,
-  AlertCircle,
-  X,
-} from 'lucide-react';
+import { Download, FileText, Table, AlertCircle, X } from 'lucide-react';
+import { LOADING, failed, ready, type AsyncState } from '@/lib/async-state';
 
 interface MobileDocumentViewerProps {
   isOpen: boolean;
   onClose: () => void;
-  url: string;           // Supabase Storage URL (always absolute)
+  url: string; // Supabase Storage URL (always absolute)
   title: string;
   type: 'pdf' | 'sheet'; // only previewable types
 }
@@ -30,6 +25,12 @@ interface ExcelData {
   sheets: string[];
   data: Record<string, unknown[][]>;
 }
+
+/**
+ * Document load state. Spreadsheets are fetched and parsed here (ready with
+ * the parsed workbook); PDFs are rendered by the browser (ready with null).
+ */
+type DocumentState = AsyncState<ExcelData | null>;
 
 /**
  * Mobile-optimized document viewer for Supabase Storage files.
@@ -46,15 +47,12 @@ export default function MobileDocumentViewer({
   title,
   type,
 }: MobileDocumentViewerProps) {
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [excelData, setExcelData] = useState<ExcelData | null>(null);
+  const [doc, setDoc] = useState<DocumentState>(LOADING);
   const [selectedSheet, setSelectedSheet] = useState(0);
 
   const loadExcelFile = useCallback(async () => {
     try {
-      setIsLoading(true);
-      setError(null);
+      setDoc(LOADING);
 
       const XLSX = await import('xlsx');
       const response = await fetch(url);
@@ -65,31 +63,28 @@ export default function MobileDocumentViewer({
 
       const sheets = workbook.SheetNames;
       const data: Record<string, unknown[][]> = {};
-      sheets.forEach((name) => {
+      sheets.forEach(name => {
         data[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], {
           header: 1,
         });
       });
 
-      setExcelData({ sheets, data });
+      setDoc(ready({ sheets, data }));
       setSelectedSheet(0);
     } catch (err) {
       console.error('Error loading spreadsheet:', err);
-      setError('Failed to load spreadsheet. You can still download it.');
-    } finally {
-      setIsLoading(false);
+      setDoc(failed('Failed to load spreadsheet. You can still download it.'));
     }
   }, [url]);
 
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
 
     if (type === 'sheet') {
       loadExcelFile();
     } else {
-      // PDF — loading handled by <object> onLoad
-      setIsLoading(false);
+      // PDF — the browser renders it; <object> onLoad also marks it ready
+      setDoc(ready(null));
     }
   }, [isOpen, type, loadExcelFile]);
 
@@ -112,7 +107,7 @@ export default function MobileDocumentViewer({
           type="application/pdf"
           className="w-full h-full border-0"
           aria-label={title}
-          onLoad={() => setIsLoading(false)}
+          onLoad={() => setDoc(ready(null))}
         >
           {/* Fallback for browsers that can't render PDFs inline */}
           <div className="flex flex-col items-center justify-center h-full p-8 text-center">
@@ -126,7 +121,7 @@ export default function MobileDocumentViewer({
             </Button>
           </div>
         </object>
-        {isLoading && (
+        {doc.status === 'loading' && (
           <div className="absolute inset-0 flex items-center justify-center bg-white z-10 pointer-events-none">
             <div className="flex flex-col items-center gap-3">
               <Skeleton className="w-[300px] h-[400px]" />
@@ -138,7 +133,7 @@ export default function MobileDocumentViewer({
     </div>
   );
 
-  const renderExcelViewer = () => {
+  const renderExcelViewer = (excelData: ExcelData | null) => {
     if (!excelData) {
       return (
         <div className="flex items-center justify-center h-full">
@@ -205,7 +200,7 @@ export default function MobileDocumentViewer({
     );
   };
 
-  const renderError = () => (
+  const renderError = (error: string) => (
     <div className="flex flex-col items-center justify-center h-full p-8 text-center">
       <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
         <AlertCircle className="w-8 h-8 text-red-600" />
@@ -232,9 +227,7 @@ export default function MobileDocumentViewer({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent
-        className="z-[100] left-0 top-0 translate-x-0 translate-y-0 max-w-full w-full h-[100dvh] p-0 gap-0 flex flex-col rounded-none border-0 [&>button:last-child]:hidden"
-      >
+      <DialogContent className="z-[100] left-0 top-0 translate-x-0 translate-y-0 max-w-full w-full h-[100dvh] p-0 gap-0 flex flex-col rounded-none border-0 [&>button:last-child]:hidden">
         {/* Header with title, type icon, and close button */}
         <DialogHeader className="p-4 border-b bg-white flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
@@ -244,9 +237,7 @@ export default function MobileDocumentViewer({
               ) : (
                 <Table className="h-5 w-5 text-gray-600 flex-shrink-0" />
               )}
-              <DialogTitle className="text-base truncate">
-                {title}
-              </DialogTitle>
+              <DialogTitle className="text-base truncate">{title}</DialogTitle>
             </div>
             <DialogClose asChild>
               <Button
@@ -264,13 +255,13 @@ export default function MobileDocumentViewer({
 
         {/* Document content area */}
         <div className="flex-1 overflow-hidden min-h-0">
-          {error
-            ? renderError()
-            : isLoading && type === 'sheet'
-              ? renderLoading()
-              : type === 'pdf'
-                ? renderPDFViewer()
-                : renderExcelViewer()}
+          {doc.status === 'error'
+            ? renderError(doc.message)
+            : type === 'pdf'
+              ? renderPDFViewer()
+              : doc.status === 'loading'
+                ? renderLoading()
+                : renderExcelViewer(doc.data)}
         </div>
       </DialogContent>
     </Dialog>

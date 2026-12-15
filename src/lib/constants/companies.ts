@@ -174,7 +174,7 @@ export const QUANT_TECH_COMPANIES: Company[] = [
     displayName: 'Citadel Securities',
     website: 'https://www.citadel.com/',
     category: 'quant-tech',
-    imagePath: '/images/companies/CitSec.png',
+    imagePath: '/images/companies/Citadel.png',
   },
   {
     name: 'jane-street',
@@ -711,17 +711,10 @@ export const ASSET_MGMT_CONSULTING_COMPANIES: Company[] = [
 export const SPONSORS_COMPANIES: Company[] = [
   {
     name: 'citadel',
-    displayName: 'Citadel',
+    displayName: 'Citadel | Citadel Securities',
     website: 'https://www.citadel.com/',
     category: 'quant-tech',
     imagePath: '/images/companies/Citadel.png',
-  },
-  {
-    name: 'citadel-securities',
-    displayName: 'Citadel Securities',
-    website: 'https://www.citadel.com/',
-    category: 'quant-tech',
-    imagePath: '/images/companies/CitSec.png',
   },
   {
     name: 'de-shaw',
@@ -765,6 +758,13 @@ export const SPONSORS_COMPANIES: Company[] = [
     website: 'https://www.kershnertrading.com/#/',
     category: 'quant-tech',
     imagePath: '/images/companies/Kershner.png',
+  },
+  {
+    name: 'millennium',
+    displayName: 'Millennium',
+    website: 'https://www.mlp.com/',
+    category: 'quant-tech',
+    imagePath: '/images/companies/Millennium-white.png',
   },
   {
     name: 'adams-street',
@@ -917,10 +917,6 @@ export const COMPANY_CATEGORIES = {
 // Helper functions
 export const getCompaniesByCategory = (
   category: Company['category']
-): Company[] => {
-  return ALL_COMPANIES.filter(company => company.category === category);
-};
+): Company[] => ALL_COMPANIES.filter(company => company.category === category);
 
-export const getCompanyByName = (name: string): Company | undefined => {
-  return ALL_COMPANIES.find(company => company.name === name);
-};
+export const getCompanyByName = (name: string): Company | undefined => ALL_COMPANIES.find(company => company.name === name);

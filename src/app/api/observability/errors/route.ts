@@ -1,30 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
+import { createRateLimiter } from '@/lib/observability/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-// Rate limiting
-const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT = 20;
-const RATE_WINDOW = 60 * 1000;
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitStore.get(ip);
-
-  if (!entry || now > entry.resetTime) {
-    rateLimitStore.set(ip, { count: 1, resetTime: now + RATE_WINDOW });
-    return true;
-  }
-
-  if (entry.count >= RATE_LIMIT) {
-    return false;
-  }
-
-  entry.count++;
-  return true;
-}
+// Per-IP fixed window (in memory; per isolate on Workers)
+const checkRateLimit = createRateLimiter({
+  limit: 20,
+  windowMs: 60 * 1000,
+});
 
 interface ErrorPayload {
   errorType: string;
@@ -59,7 +44,10 @@ export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
     if (!checkRateLimit(ip)) {
-      return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+      return NextResponse.json(
+        { error: 'Rate limit exceeded' },
+        { status: 429 }
+      );
     }
 
     const body = await req.json();
@@ -78,12 +66,16 @@ export async function POST(req: NextRequest) {
       os: body.os?.slice(0, 100) || null,
       user_agent: body.userAgent?.slice(0, 500) || null,
       deployment_id: body.deploymentId?.slice(0, 100) || null,
-      environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
+      environment:
+        process.env.NODE_ENV === 'production' ? 'production' : 'development',
     };
 
     const supabase = getSupabaseAdminClient();
     if (!supabase) {
-      return NextResponse.json({ success: true, note: 'Observability disabled' });
+      return NextResponse.json({
+        success: true,
+        note: 'Observability disabled',
+      });
     }
 
     const { error } = await supabase.from('obs_errors').insert(record);
