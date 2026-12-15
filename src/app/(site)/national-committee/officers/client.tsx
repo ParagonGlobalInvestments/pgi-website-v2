@@ -8,6 +8,7 @@ import ShinyText from '@/components/reactbits/TextAnimations/ShinyText/ShinyText
 import DecryptedText from '@/components/reactbits/TextAnimations/DecryptedText/DecryptedText';
 import { fadeIn, staggerContainer, cardAnimation } from '@/lib/animations';
 import type { CmsPerson } from '@/lib/cms/types';
+import { linkedInPhotoUrl } from '@/lib/cms/linkedinPhoto';
 
 function getInitials(name: string): string {
   return name
@@ -16,12 +17,6 @@ function getInitials(name: string): string {
     .join('')
     .toUpperCase()
     .slice(0, 2);
-}
-
-/** Extract LinkedIn username from full URL */
-function extractLinkedInUsername(url: string): string | null {
-  const match = url.match(/linkedin\.com\/in\/([^/?#]+)/i);
-  return match ? match[1].replace(/\/$/, '') : null;
 }
 
 /**
@@ -33,16 +28,7 @@ function extractLinkedInUsername(url: string): string | null {
 function PersonAvatar({ person }: { person: CmsPerson }) {
   const [imgFailed, setImgFailed] = useState(false);
 
-  const linkedinUsername = person.linkedin
-    ? extractLinkedInUsername(person.linkedin)
-    : null;
-
-  // Determine which image source to use
-  const imgSrc = person.headshot_url
-    ? person.headshot_url
-    : linkedinUsername && !imgFailed
-      ? `https://unavatar.io/linkedin/${linkedinUsername}`
-      : null;
+  const imgSrc = person.headshot_url ?? linkedInPhotoUrl(person.linkedin);
 
   if (!imgSrc || imgFailed) {
     return (

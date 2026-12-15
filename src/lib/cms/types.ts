@@ -115,6 +115,8 @@ export const PEOPLE_GROUPS: {
   membersOnly?: boolean;
   /** Entries have org chart placement (row and program led). */
   chartPlacement?: boolean;
+  /** With no headshot uploaded, the site shows their LinkedIn photo. */
+  linkedinPhotoFallback?: boolean;
   fields: (
     | 'title'
     | 'school'
@@ -129,6 +131,7 @@ export const PEOPLE_GROUPS: {
     label: 'Officers',
     membersOnly: true,
     chartPlacement: true,
+    linkedinPhotoFallback: true,
     fields: ['title', 'school', 'linkedin', 'headshot_url', 'banner_url'],
   },
   {
