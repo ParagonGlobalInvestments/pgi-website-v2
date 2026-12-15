@@ -10,6 +10,7 @@ import CmsImageUpload, {
   type ImageUploadPending,
 } from '@/components/cms/CmsImageUpload';
 import CmsFormFooter from '@/components/cms/CmsFormFooter';
+import { linkedInPhotoUrl } from '@/lib/cms/linkedinPhoto';
 import MemberPicker, { MemberSummary } from '@/components/cms/MemberPicker';
 import ChartPlacementFields from '@/components/cms/ChartPlacementFields';
 import type {
@@ -291,6 +292,13 @@ export default function PersonForm({
               crop
               onPendingChange={setPhotoPending}
             />
+            {!headshotUrl &&
+              groupConfig?.linkedinPhotoFallback &&
+              linkedInPhotoUrl(profile?.linkedin ?? linkedin) && (
+                <p className="text-xs text-gray-500">
+                  Nothing uploaded, so the site shows their LinkedIn photo.
+                </p>
+              )}
           </div>
         )}
 

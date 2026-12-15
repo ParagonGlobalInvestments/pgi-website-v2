@@ -18,8 +18,69 @@ import { CmsTabLayout, type CmsColumn } from './CmsTabLayout';
 import { useCmsData } from '@/hooks/useCmsData';
 import type { AdminCmsPerson, PeopleGroupSlug } from '@/lib/cms/types';
 import { PEOPLE_GROUPS } from '@/lib/cms/types';
+import { linkedInPhotoUrl } from '@/lib/cms/linkedinPhoto';
 
 const IMAGE_FIELDS = ['headshot_url', 'banner_url'];
+
+function initials(name: string): string {
+  return name
+    .split(' ')
+    .map(w => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+/**
+ * The photo the site shows: the uploaded headshot or, where the site falls
+ * back to it, their LinkedIn photo (marked, since nothing is uploaded).
+ * Initials when neither loads.
+ */
+function PersonAvatar({
+  person,
+  linkedinFallback,
+}: {
+  person: AdminCmsPerson;
+  linkedinFallback: boolean;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const linkedinSrc =
+    !person.headshot_url && linkedinFallback
+      ? linkedInPhotoUrl(person.linkedin)
+      : null;
+  const src = person.headshot_url ?? linkedinSrc;
+
+  if (!src || src === failedSrc) {
+    return (
+      <span className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 text-xs font-medium flex items-center justify-center flex-shrink-0">
+        {initials(person.name)}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="relative flex-shrink-0"
+      title={linkedinSrc ? 'LinkedIn photo (no headshot uploaded)' : undefined}
+    >
+      <Image
+        src={src}
+        alt=""
+        width={32}
+        height={32}
+        unoptimized={Boolean(linkedinSrc)}
+        onError={() => setFailedSrc(src)}
+        className="w-8 h-8 rounded-full object-cover"
+      />
+      {linkedinSrc && (
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-[#0A66C2] text-[8px] font-bold leading-none text-white ring-1 ring-white">
+          in
+          <span className="sr-only"> LinkedIn photo, no headshot uploaded</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export default function PeopleTab() {
   const [groupSlug, setGroupSlug] = useState<PeopleGroupSlug>('officers');
@@ -79,24 +140,10 @@ export default function PeopleTab() {
         header: 'Name',
         render: person => (
           <div className="flex items-center gap-3">
-            {person.headshot_url ? (
-              <Image
-                src={person.headshot_url}
-                alt=""
-                width={32}
-                height={32}
-                className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 text-xs font-medium flex items-center justify-center flex-shrink-0">
-                {person.name
-                  .split(' ')
-                  .map(w => w[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </span>
-            )}
+            <PersonAvatar
+              person={person}
+              linkedinFallback={Boolean(groupConfig?.linkedinPhotoFallback)}
+            />
             <div className="min-w-0">
               <span className="font-medium">{person.name}</span>
               <span className="block sm:hidden text-xs text-gray-500 mt-0.5">
