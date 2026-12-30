@@ -64,6 +64,10 @@ export default function PrivacyPage() {
                   <li>University affiliation and graduation year</li>
                   <li>Profile information (LinkedIn, resume, skills)</li>
                   <li>Educational and professional background</li>
+                  <li>
+                    Name, email address, school, and message when you use our
+                    contact form
+                  </li>
                 </ul>
               </div>
 

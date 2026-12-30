@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Contact from './page';
 
 jest.mock('@/components/reactbits/TextAnimations/ShinyText/ShinyText', () => ({
@@ -16,28 +16,85 @@ jest.mock(
   })
 );
 
-it('explains that no form is available and offers existing contact links', () => {
-  const { container } = render(<Contact />);
+const fetchMock = jest.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  global.fetch = fetchMock;
+});
+
+function type(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function fill(topic: string, school = 'NYU') {
+  type(/reaching out about/i, topic);
+  type(/^name/i, 'Ada');
+  type(/^email/i, 'ada@example.com');
+  type(/^school/i, school);
+  type(/^message/i, 'Hello');
+}
+
+const send = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+it('confirms only after the API accepts the message', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true }),
+  });
+  render(<Contact />);
+  fill('chapter');
+  send();
 
   expect(
-    screen.getByText(/the contact form is unavailable/i)
+    await screen.findByText(/we received your message/i)
   ).toBeInTheDocument();
-  expect(container.querySelector('form, input, textarea')).toBeNull();
-  expect(
-    screen.queryByText(/thank you for your message/i)
-  ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole('link', { name: 'See contact links' })
-  ).toHaveAttribute('href', '#other-contacts');
-  expect(
-    screen.getByRole('link', { name: 'See chapter contact links' })
-  ).toHaveAttribute('href', '#other-contacts');
-  expect(screen.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
-    'href',
-    'https://www.linkedin.com/company/paragoninvestments'
+  const [url, init] = fetchMock.mock.calls[0];
+  expect(url).toBe('/api/contact');
+  expect(JSON.parse(init.body)).toMatchObject({
+    topic: 'chapter',
+    name: 'Ada',
+    email: 'ada@example.com',
+    school: 'NYU',
+    message: 'Hello',
+  });
+});
+
+it('keeps what was typed and shows an error when sending fails', async () => {
+  fetchMock.mockResolvedValue({
+    ok: false,
+    status: 500,
+    json: async () => ({ success: false, error: 'x' }),
+  });
+  render(<Contact />);
+  fill('general');
+  send();
+
+  expect(await screen.findByText(/could not be sent/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^message/i)).toHaveValue('Hello');
+  expect(screen.queryByText(/we received your message/i)).toBeNull();
+});
+
+it('requires a school except for sponsorships', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true }),
+  });
+  render(<Contact />);
+  fill('general', '');
+  send();
+  expect(await screen.findByText('School is required')).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  type(/reaching out about/i, 'sponsorship');
+  await waitFor(() =>
+    expect(screen.queryByText('School is required')).toBeNull()
   );
-  expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute(
-    'href',
-    'https://www.instagram.com/paragoninvestmentsglobal/'
-  );
+  send();
+  expect(
+    await screen.findByText(/we received your message/i)
+  ).toBeInTheDocument();
 });

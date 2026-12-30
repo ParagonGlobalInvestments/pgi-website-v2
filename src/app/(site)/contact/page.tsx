@@ -3,14 +3,8 @@
 import { motion } from 'framer-motion';
 import ShinyText from '@/components/reactbits/TextAnimations/ShinyText/ShinyText';
 import DecryptedText from '@/components/reactbits/TextAnimations/DecryptedText/DecryptedText';
-import {
-  fadeIn,
-  staggerContainer,
-  memberItem,
-  buttonHover,
-} from '@/lib/animations';
-
-const cardItem = memberItem;
+import { fadeIn, staggerContainer, memberItem } from '@/lib/animations';
+import { ContactForm } from './ContactForm';
 
 export default function Contact() {
   return (
@@ -30,8 +24,8 @@ export default function Contact() {
             />
           </h1>
           <p className="text-base md:text-lg lg:text-xl text-gray-300 max-w-4xl mx-auto font-light leading-relaxed">
-            Contact Paragon Global Investments through our official social
-            pages.
+            Interested in partnering with us, starting a chapter, or just have a
+            question? Send us a message.
           </p>
         </motion.section>
 
@@ -43,64 +37,23 @@ export default function Contact() {
             animate="visible"
           >
             <motion.div
-              variants={cardItem}
+              variants={memberItem}
               className="bg-darkNavy p-6 md:p-8 rounded-lg shadow-xl border border-gray-700"
             >
-              <h2 className="text-xl md:text-2xl lg:text-3xl font-medium mb-4">
+              <h2
+                id="contact-form-heading"
+                className="text-xl md:text-2xl lg:text-3xl font-medium mb-4 md:mb-6"
+              >
                 Contact Us
               </h2>
-              <p className="text-gray-300 mb-6 text-sm md:text-base font-light leading-relaxed">
-                The contact form is unavailable. Use one of the official contact
-                links on this page to get in touch.
-              </p>
-              <motion.a
-                href="#other-contacts"
-                className="inline-block px-6 py-3 bg-pgi-light-blue text-white font-medium rounded-md text-sm md:text-base"
-                whileHover={buttonHover}
-                whileTap={{ scale: 0.98 }}
-              >
-                See contact links
-              </motion.a>
+              <ContactForm />
             </motion.div>
 
             {/* Right column - Contact info */}
             <div className="space-y-6 md:space-y-8">
-              {/* Chapter info card */}
-              <motion.div
-                variants={cardItem}
-                className="bg-darkNavy p-6 md:p-8 rounded-lg shadow-xl border border-gray-700 hover:border-pgi-light-blue transition-colors duration-300"
-                whileHover={{ y: -5, transition: { duration: 0.2 } }}
-              >
-                <h2 className="text-xl md:text-2xl lg:text-3xl font-medium text-white mb-4 md:mb-6">
-                  <DecryptedText
-                    text="Start a Chapter"
-                    sequential={true}
-                    revealDirection="start"
-                    animateOn="view"
-                    speed={50}
-                    useOriginalCharsOnly={true}
-                    className="text-xl md:text-2xl lg:text-3xl font-medium text-white"
-                  />
-                </h2>
-                <p className="text-gray-300 mb-6 md:mb-8 text-sm md:text-base font-light leading-relaxed">
-                  If you&apos;re interested in starting a Paragon chapter at
-                  your school, use the contact links below and mention your
-                  school.
-                </p>
-                <motion.a
-                  href="#other-contacts"
-                  className="inline-block px-6 py-3 bg-pgi-light-blue text-white font-medium rounded-md text-sm md:text-base"
-                  whileHover={buttonHover}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  See chapter contact links
-                </motion.a>
-              </motion.div>
-
               {/* Contact info card */}
               <motion.div
-                id="other-contacts"
-                variants={cardItem}
+                variants={memberItem}
                 className="bg-darkNavy p-6 md:p-8 rounded-lg shadow-xl border border-gray-700 hover:border-pgi-light-blue transition-colors duration-300"
                 whileHover={{ y: -5, transition: { duration: 0.2 } }}
               >
