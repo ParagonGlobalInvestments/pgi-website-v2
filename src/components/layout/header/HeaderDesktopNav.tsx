@@ -246,15 +246,6 @@ export default function HeaderDesktopNav({
         </Link>
       </motion.div>
 
-      <motion.div variants={navItemAnimation} whileHover="hover" whileTap="tap">
-        <Link
-          href="/resources"
-          className="text-white hover:text-secondary transition-colors duration-300"
-        >
-          Resources
-        </Link>
-      </motion.div>
-
       {/* Authentication Links */}
       <motion.div
         variants={navItemAnimation}
