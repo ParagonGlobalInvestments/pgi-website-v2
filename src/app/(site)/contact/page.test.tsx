@@ -16,9 +16,19 @@ jest.mock(
   })
 );
 
+let mockToken: string | null = 'token';
+jest.mock('./TurnstileWidget', () => ({
+  TurnstileWidget: ({ onToken }: { onToken: (t: string | null) => void }) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('react').useEffect(() => onToken(mockToken), [onToken]);
+    return null;
+  },
+}));
+
 const fetchMock = jest.fn();
 
 beforeEach(() => {
+  mockToken = 'token';
   fetchMock.mockReset();
   global.fetch = fetchMock;
 });
@@ -59,6 +69,7 @@ it('confirms only after the API accepts the message', async () => {
     email: 'ada@example.com',
     school: 'NYU',
     message: 'Hello',
+    turnstileToken: 'token',
   });
 });
 
@@ -97,4 +108,13 @@ it('requires a school except for sponsorships', async () => {
   expect(
     await screen.findByText(/we received your message/i)
   ).toBeInTheDocument();
+});
+
+it('does not send until the bot check passes', async () => {
+  mockToken = null;
+  render(<Contact />);
+  fill('general');
+  send();
+  expect(await screen.findByText(/not a bot/i)).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
 });

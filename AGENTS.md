@@ -43,7 +43,7 @@ Pushes to `main` deploy automatically through Cloudflare Workers Builds; `main` 
 | `worker.ts`           | Custom Worker entry wrapping `.open-next/worker.js`; adds the `scheduled` handler (excluded from `tsc`) |
 
 - `NEXT_PUBLIC_*` values are inlined at build time, so they must be Workers Builds **build variables** (and in `wrangler.jsonc` `vars` for runtime).
-- Secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `CMS_REVALIDATION_SECRET`) are Worker secrets.
+- Secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `CMS_REVALIDATION_SECRET`, `TURNSTILE_SECRET_KEY`) are Worker secrets.
 - A daily cron calls `/api/cron/cleanup-observability` with `Authorization: Bearer $CRON_SECRET` to prune analytics tables.
 - OpenNext refuses to build Next.js major versions that are past the Next.js team's 2-year support window. Keep Next on a supported major.
 
@@ -119,6 +119,7 @@ Custom, Supabase-backed (`obs_*` tables). `src/components/observability/VitalsCo
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_PORTAL_URL` | Redirect and cross-site link bases                              |
 | `ADMIN_EMAILS`                                                          | Comma-separated admin allowlist                                 |
 | `CRON_SECRET`, `CMS_REVALIDATION_SECRET`                                | Bearer tokens for cron and CMS revalidation                     |
+| `TURNSTILE_SECRET_KEY`                                                  | Contact form bot check; dev falls back to Cloudflare's test key |
 
 Build safety: never assume env vars exist at build time. Use `getSupabase*Client()` in code that may be prerendered, and let missing optional config hide features rather than crash.
 

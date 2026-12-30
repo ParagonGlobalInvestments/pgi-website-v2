@@ -16,19 +16,28 @@ const valid = {
   school: 'NYU',
   message: 'Hello',
 };
+const fetchMock = jest.fn();
+const verdict = (result: object) =>
+  fetchMock.mockResolvedValue({ json: async () => result });
 
 let nextIp = 0;
-function post(body: unknown, ip = `ip-${nextIp++}`) {
+function post(body: string | object | null, ip = `ip-${nextIp++}`) {
   return POST(
     new NextRequest('https://example.com/api/contact', {
       method: 'POST',
       headers: { 'cf-connecting-ip': ip },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
+      body:
+        typeof body === 'string'
+          ? body
+          : JSON.stringify(body && { turnstileToken: 'token', ...body }),
     })
   );
 }
 
 beforeEach(() => {
+  global.fetch = fetchMock;
+  fetchMock.mockReset();
+  verdict({ success: true });
   insert.mockReset().mockResolvedValue({ error: null });
   jest
     .mocked(requireSupabaseAdminClient)
@@ -76,4 +85,25 @@ it('rate limits repeated submissions from one IP', async () => {
     expect((await post(valid, 'same')).status).toBe(200);
   }
   expect((await post(valid, 'same')).status).toBe(429);
+});
+
+it.each([
+  ['a missing token', { turnstileToken: undefined }, { success: true }],
+  [
+    'a rejected token',
+    {},
+    { success: false, 'error-codes': ['invalid-input-response'] },
+  ],
+])('blocks %s', async (_name, extra, result) => {
+  verdict(result);
+  expect((await post({ ...valid, ...extra })).status).toBe(403);
+  expect(insert).not.toHaveBeenCalled();
+});
+
+it('fails closed when the bot check itself is broken', async () => {
+  verdict({ success: false, 'error-codes': ['invalid-input-secret'] });
+  expect((await post(valid)).status).toBe(500);
+  fetchMock.mockRejectedValue(new Error('offline'));
+  expect((await post(valid)).status).toBe(500);
+  expect(insert).not.toHaveBeenCalled();
 });

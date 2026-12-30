@@ -10,6 +10,7 @@ import {
   isSchoolRequired,
   type ContactTopic,
 } from '@/lib/contact';
+import { TurnstileWidget } from './TurnstileWidget';
 
 interface ContactFormValues {
   topic: ContactTopic | '';
@@ -35,6 +36,9 @@ const FIELD_CLASS =
 
 const SEND_FAILED =
   'Your message could not be sent. Please try again, or reach us on LinkedIn or Instagram.';
+
+const NOT_VERIFIED =
+  "We couldn't confirm you're not a bot yet. Wait a few seconds and try again, or reach us on LinkedIn or Instagram.";
 
 function required(label: string, max: number) {
   return {
@@ -96,6 +100,9 @@ export function ContactForm() {
   });
   const [sent, setSent] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  // Bumped after each attempt, because a token only works once.
+  const [attempt, setAttempt] = useState(0);
   const sentRef = useRef<HTMLDivElement>(null);
 
   // The submit button is gone once sent, so move focus to the confirmation.
@@ -107,12 +114,16 @@ export function ContactForm() {
   const schoolRequired = isSchoolRequired(topic);
 
   const onSubmit = async (values: ContactFormValues) => {
+    if (!token) {
+      setSendError(NOT_VERIFIED);
+      return;
+    }
     setSendError(null);
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, turnstileToken: token }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
@@ -123,6 +134,8 @@ export function ContactForm() {
     } catch {
       setSendError(SEND_FAILED);
       return;
+    } finally {
+      setAttempt(n => n + 1);
     }
     reset(EMPTY_CONTACT_FORM);
     setSent(true);
@@ -253,6 +266,8 @@ export function ContactForm() {
           {...register('extra')}
         />
       </div>
+
+      <TurnstileWidget key={attempt} onToken={setToken} />
 
       {sendError && (
         <p role="alert" className="text-sm text-red-400">

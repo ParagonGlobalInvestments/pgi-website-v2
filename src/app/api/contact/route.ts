@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createRateLimiter } from '@/lib/observability/rateLimit';
 import { parseContactSubmission } from '@/lib/contact';
+import { verifyTurnstileToken } from '@/lib/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Honeypot: hidden from people, so only bots fill it in.
-  if ((body as { extra?: unknown } | null)?.extra) {
+  const { extra, turnstileToken } = (body ?? {}) as {
+    extra?: unknown;
+    turnstileToken?: unknown;
+  };
+  if (extra) {
     return fail('Your message could not be sent', 400);
   }
 
@@ -45,6 +50,16 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return fail(parsed.error, 400);
 
   try {
+    if (
+      typeof turnstileToken !== 'string' ||
+      !(await verifyTurnstileToken(turnstileToken, ip))
+    ) {
+      return fail(
+        "We couldn't confirm you're not a bot. Please try again.",
+        403
+      );
+    }
+
     const { error } = await requireSupabaseAdminClient()
       .from('contact_messages')
       .insert(parsed.data);
