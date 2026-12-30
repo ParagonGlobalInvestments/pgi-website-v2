@@ -70,6 +70,13 @@ export const NAV_ITEMS: PortalNavItem[] = [
     adminOnly: true,
   },
   {
+    id: 'messages',
+    href: '/portal/messages',
+    label: 'Messages',
+    icon: 'Inbox',
+    adminOnly: true,
+  },
+  {
     id: 'observability',
     href: '/portal/observability',
     label: 'Analytics',

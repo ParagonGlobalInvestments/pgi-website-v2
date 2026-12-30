@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Network,
   PenSquare,
+  Inbox,
   BarChart3,
   GraduationCap,
   Settings,
@@ -67,6 +68,7 @@ const NAV_ICONS: Record<string, React.ElementType> = {
   Network,
   FolderOpen,
   PenSquare,
+  Inbox,
   BarChart3,
   GraduationCap,
   Settings,
@@ -599,6 +601,7 @@ export function UnifiedPortalShell({
     else if (pathname.includes('/org-chart')) setActiveLink('org-chart');
     else if (pathname.includes('/resources')) setActiveLink('resources');
     else if (pathname.includes('/content')) setActiveLink('content');
+    else if (pathname.includes('/messages')) setActiveLink('messages');
     else if (pathname.includes('/observability'))
       setActiveLink('observability');
     else if (pathname.includes('/graduation')) setActiveLink('graduation');

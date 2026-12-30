@@ -64,6 +64,10 @@ export default function PrivacyPage() {
                   <li>University affiliation and graduation year</li>
                   <li>Profile information (LinkedIn, resume, skills)</li>
                   <li>Educational and professional background</li>
+                  <li>
+                    Name, email address, school, and message when you use our
+                    contact form
+                  </li>
                 </ul>
               </div>
 
@@ -80,6 +84,10 @@ export default function PrivacyPage() {
                   <li>IP address and location data</li>
                   <li>Pages visited and time spent on our site</li>
                   <li>Referring website addresses</li>
+                  <li>
+                    Browser and device signals that Cloudflare Turnstile uses to
+                    block bots on our contact form
+                  </li>
                 </ul>
               </div>
             </div>
