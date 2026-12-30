@@ -55,7 +55,7 @@ Supabase Auth only (no NextAuth).
 
 1. `/login` starts Google OAuth; Supabase returns to `/auth/callback`.
 2. The callback calls `checkMembership()` (`src/lib/auth/checkMembership.ts`), which accepts the `ADMIN_EMAILS` allowlist, an already-linked `supabase_id`, or a match on `email` / `alternate_emails` (auto-linking `supabase_id`).
-3. Non-members are signed out and sent to `/resources?notMember=true`; members go to the portal.
+3. Non-members are signed out and sent to `/portal/login?notMember=true`; members go to the portal.
 
 Enforcement:
 

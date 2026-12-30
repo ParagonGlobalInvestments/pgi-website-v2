@@ -76,7 +76,6 @@ const mainNav: NavItem[] = [
   { name: 'Placements', url: '/placements' },
   { name: 'Apply', url: '/apply' },
   { name: 'Contact', url: '/contact' },
-  { name: 'Resources', url: '/resources' },
 ];
 
 const aboutSubItems: AboutSubItem[] = [
