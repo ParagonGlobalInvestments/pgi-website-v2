@@ -2,8 +2,8 @@
  * Cloudflare Turnstile (bot check on the contact form).
  *
  * The site key is public. Its widget, "PGI contact form" in the Paragon
- * Cloudflare account, only works on paragoninvestments.org, so development
- * uses Cloudflare's always-pass test keys.
+ * Cloudflare account, only works on paragoninvestments.org and the account's
+ * workers.dev previews, so development uses Cloudflare's always-pass test keys.
  */
 export const TURNSTILE_SITE_KEY =
   process.env.NODE_ENV === 'production'
