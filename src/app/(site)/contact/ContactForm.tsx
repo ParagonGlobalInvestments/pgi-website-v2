@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { SCHOOL_LABELS } from '@/components/portal/constants';
 import {
   CONTACT_LIMITS,
   CONTACT_TOPICS,
@@ -16,17 +17,22 @@ interface ContactFormValues {
   topic: ContactTopic | '';
   name: string;
   email: string;
+  /** A school name, or OTHER_SCHOOL when it's typed into `otherSchool`. */
   school: string;
+  otherSchool: string;
   message: string;
   /** Honeypot, see /api/contact */
   extra: string;
 }
+
+const OTHER_SCHOOL = 'other';
 
 const EMPTY_CONTACT_FORM: ContactFormValues = {
   topic: '',
   name: '',
   email: '',
   school: '',
+  otherSchool: '',
   message: '',
   extra: '',
 };
@@ -111,9 +117,10 @@ export function ContactForm() {
   }, [sent]);
 
   const topic = useWatch({ control, name: 'topic' });
+  const school = useWatch({ control, name: 'school' });
   const schoolRequired = isSchoolRequired(topic);
 
-  const onSubmit = async (values: ContactFormValues) => {
+  const onSubmit = async ({ otherSchool, ...values }: ContactFormValues) => {
     if (!token) {
       setSendError(NOT_VERIFIED);
       return;
@@ -123,7 +130,11 @@ export function ContactForm() {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, turnstileToken: token }),
+        body: JSON.stringify({
+          ...values,
+          school: values.school === OTHER_SCHOOL ? otherSchool : values.school,
+          turnstileToken: token,
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
@@ -231,23 +242,46 @@ export function ContactForm() {
         optional={!schoolRequired}
         error={errors.school?.message}
       >
-        <input
+        <select
           {...aria('school')}
-          type="text"
-          autoComplete="off"
           required={schoolRequired}
           {...register('school', {
             validate: (value, values) =>
               !isSchoolRequired(values.topic) ||
-              value.trim() !== '' ||
+              value !== '' ||
               'School is required',
-            maxLength: {
-              value: CONTACT_LIMITS.school,
-              message: `Keep this to ${CONTACT_LIMITS.school} characters or fewer`,
-            },
           })}
-        />
+        >
+          <option value="" disabled={schoolRequired}>
+            Select a school
+          </option>
+          {Object.values(SCHOOL_LABELS).map(label => (
+            <option key={label} value={label}>
+              {label}
+            </option>
+          ))}
+          <option value={OTHER_SCHOOL}>Other</option>
+        </select>
       </Field>
+
+      {school === OTHER_SCHOOL && (
+        <Field
+          id="otherSchool"
+          label="Your school's name"
+          error={errors.otherSchool?.message}
+        >
+          <input
+            {...aria('otherSchool')}
+            type="text"
+            autoComplete="off"
+            required
+            {...register('otherSchool', {
+              ...required("Your school's name", CONTACT_LIMITS.school),
+              shouldUnregister: true,
+            })}
+          />
+        </Field>
+      )}
 
       <Field id="message" label="Message" error={errors.message?.message}>
         <textarea

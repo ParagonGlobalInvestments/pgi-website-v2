@@ -118,3 +118,45 @@ it('does not send until the bot check passes', async () => {
   expect(await screen.findByText(/not a bot/i)).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it('asks for the school name when Other is chosen', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true }),
+  });
+  render(<Contact />);
+  expect(screen.queryByLabelText(/^your school/i)).toBeNull();
+  fill('chapter', 'other');
+  send();
+  expect(
+    await screen.findByText("Your school's name is required")
+  ).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  type(/^your school/i, 'Duke');
+  send();
+  expect(
+    await screen.findByText(/we received your message/i)
+  ).toBeInTheDocument();
+  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+  expect(body.school).toBe('Duke');
+  expect(body).not.toHaveProperty('otherSchool');
+});
+
+it('ignores a typed school after switching back to a listed one', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true }),
+  });
+  render(<Contact />);
+  fill('general', 'other');
+  type(/^your school/i, 'Duke');
+  type(/^school/i, 'UChicago');
+  send();
+  expect(
+    await screen.findByText(/we received your message/i)
+  ).toBeInTheDocument();
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).school).toBe('UChicago');
+});
